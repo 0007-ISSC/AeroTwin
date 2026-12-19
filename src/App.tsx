@@ -1,12 +1,20 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { auth } from './lib/firebase';
 import { OverviewView } from './components/OverviewView';
 import { FdSolverView } from './components/FdSolverView';
 import { PlateAndAutogradView } from './components/PlateAndAutogradView';
 import { PinnLabView } from './components/PinnLabView';
 import { JournalView } from './components/JournalView';
+import { AiStudioView } from './components/AiStudioView';
+import { Turbine3DView } from './components/Turbine3DView';
+import { MapsView } from './components/MapsView';
+import { ThermalGameView } from './components/ThermalGameView';
+import { AuthButton } from './components/AuthButton';
 import { AiTutorDrawer } from './components/AiTutorDrawer';
 
-type TabKey = 'overview' | 'fd' | 'plate' | 'pinn' | 'journal';
+type TabKey = 'overview' | 'fd' | 'plate' | 'pinn' | 'journal' | 'studio' | 'rig3d' | 'maps' | 'game';
+type TutorTabKey = 'overview' | 'fd' | 'plate' | 'pinn' | 'journal';
 
 const NAV_ITEMS: { key: TabKey; label: string }[] = [
   { key: 'overview', label: 'Overview' },
@@ -14,6 +22,10 @@ const NAV_ITEMS: { key: TabKey; label: string }[] = [
   { key: 'plate', label: '2D Plate' },
   { key: 'pinn', label: 'PINN Lab' },
   { key: 'journal', label: 'Journal' },
+  { key: 'studio', label: 'AI Studio' },
+  { key: 'rig3d', label: '3D Rig' },
+  { key: 'maps', label: 'Maps' },
+  { key: 'game', label: 'Game' },
 ];
 
 const DEFAULT_CONTEXT: Record<TabKey, string> = {
@@ -22,13 +34,37 @@ const DEFAULT_CONTEXT: Record<TabKey, string> = {
   plate: '2D Plate & Autograd Lab · Days 2 & 4',
   pinn: 'PINN Lab · Live trainer & Day 6/7 ablations',
   journal: 'Week 1 Journal · 0007-ISSC/AeroTwin',
+  studio: 'AI Studio · Grounded chat, Decisions API, Doc Analyzer, Embeddings, Live Audio',
+  rig3d: '3D Turbine Rig · Procedural Three.js thermal rotor assembly',
+  maps: 'Global Research Labs · Google Maps Platform & Maps Grounding',
+  game: 'Thermal Equilibrium · Interactive 1D heat-equation arcade game',
 };
+
+function toTutorTab(tab: TabKey): TutorTabKey {
+  if (tab === 'fd' || tab === 'plate' || tab === 'pinn' || tab === 'journal') return tab;
+  return 'overview';
+}
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [tutorOpen, setTutorOpen] = useState(false);
   const [liveContext, setLiveContext] = useState<string | null>(null);
   const [pendingPrompt, setPendingPrompt] = useState<{ text: string; id: number } | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const handler = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handler);
+    return () => window.removeEventListener('gmp-quota-exceeded', handler);
+  }, []);
 
   const handleAskAi = useCallback((prompt: string, context: string) => {
     setLiveContext(context);
@@ -43,9 +79,26 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      {mapsQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
+
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-20 bg-white border-b border-slate-200">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <a
             href="#overview"
             onClick={(e) => {
@@ -57,7 +110,7 @@ export const App: React.FC = () => {
             AeroTwin Lab
           </a>
 
-          <nav className="hidden md:flex items-center gap-6" aria-label="Primary navigation">
+          <nav className="hidden lg:flex items-center gap-4" aria-label="Primary navigation">
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.key;
               return (
@@ -76,17 +129,20 @@ export const App: React.FC = () => {
             })}
           </nav>
 
-          <button
-            onClick={() => setTutorOpen(true)}
-            className="px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            AI Tutor
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <AuthButton user={user} />
+            <button
+              onClick={() => setTutorOpen(true)}
+              className="px-3.5 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              AI Tutor
+            </button>
+          </div>
         </div>
 
-        {/* Mobile navigation row */}
+        {/* Tablet/Mobile navigation row */}
         <nav
-          className="md:hidden flex items-center gap-4 px-4 pb-2.5 overflow-x-auto border-t border-slate-100 pt-2"
+          className="lg:hidden flex items-center gap-4 px-4 pb-2.5 overflow-x-auto border-t border-slate-100 pt-2"
           aria-label="Mobile navigation"
         >
           {NAV_ITEMS.map((item) => {
@@ -112,6 +168,10 @@ export const App: React.FC = () => {
         {activeTab === 'plate' && <PlateAndAutogradView />}
         {activeTab === 'pinn' && <PinnLabView onAskAi={handleAskAi} />}
         {activeTab === 'journal' && <JournalView />}
+        {activeTab === 'studio' && <AiStudioView user={user} />}
+        {activeTab === 'rig3d' && <Turbine3DView />}
+        {activeTab === 'maps' && <MapsView />}
+        {activeTab === 'game' && <ThermalGameView user={user} />}
       </main>
 
       <footer className="border-t border-slate-200 bg-white mt-12">
@@ -123,7 +183,7 @@ export const App: React.FC = () => {
 
       <AiTutorDrawer
         open={tutorOpen}
-        activeTab={activeTab}
+        activeTab={toTutorTab(activeTab)}
         contextSummary={liveContext ?? DEFAULT_CONTEXT[activeTab]}
         pendingPrompt={pendingPrompt}
         onConsumePending={() => setPendingPrompt(null)}

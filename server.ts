@@ -1,8 +1,20 @@
 import express from 'express';
+import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { GoogleGenAI } from '@google/genai';
+import multer from 'multer';
+import {
+  ALLOWED_CHAT_MODELS,
+  BASE_SYSTEM_INSTRUCTION,
+  formatApiError,
+  getAiClient,
+  getAudioClient,
+  getDecisionsClient,
+  type AllowedChatModel,
+} from './server/geminiClients.ts';
+import { attachLiveWebSockets } from './server/liveBridge.ts';
+import { dbRouter } from './server/dbRoutes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -10,83 +22,14 @@ const __dirname = path.dirname(__filename);
 const PORT = 3000;
 const HOST = '0.0.0.0';
 
-const MODEL = 'gemini-helium';
-
-const BASE_SYSTEM_INSTRUCTION = `You are the AeroTwin Lab Tutor, a concise, mathematically precise scientific machine-learning instructor embedded inside the Week 1 1D Heat-Equation Workbench (ported from GitHub repo 0007-ISSC/AeroTwin, branch intern-bobby, author Bobby Raj).
-
-Key factual context from Week 1 (always use these exact numbers when relevant):
-- Governing PDE: ∂u/∂t = α · ∂²u/∂x² on x ∈ [0, 1] m, t ∈ [0, 2] s, default α = 0.05 m²/s.
-- Initial condition: u(x, 0) = sin(πx). Boundary conditions: u(0, t) = u(1, t) = 0.
-- Exact benchmark solution: u(x, t) = exp(−απ²t) · sin(πx). Symbolic SymPy PDE residual = 0.
-- Peak cooling at α = 0.05: t=0s → 0.9999, t=1s → 0.6104, t=3s → 0.2275, t=10s → 0.0072.
-- Day 2 NumPy: np.gradient(sin(x), x) on 50 pts over [0, 2π] has max interior error 0.002733, endpoint error 0.002738; 50×50 2D plate sin(πx)sin(πy) peak 0.9990.
-- Day 4 Autograd: 1st deriv error 0.0, 2nd deriv error 9.54e−7; Tanh TinyMLP (MSE 0.000005, max |d²y/dx²| = 18.0824) vs ReLU (MSE 0.000702, max |d²y/dx²| = 0.0000).
-- Day 5 Explicit FTCS FD Solver (nx=51, α=0.05):
-  - Stable: dt=0.002 s, r = α·dt/dx² = 0.25 ≤ 0.5, t=2.0 s → relative L₂ error 0.000162.
-  - Unstable (CFL violation): dt=0.0052 s, r = 0.65 > 0.5, t=0.442 s → zig-zag oscillations reaching max |u| = 4.67 (exact peak 0.8040).
-- Day 6 Baseline 1D Heat PINN (3×32 tanh, CUDA RTX 2050, 3000 Adam epochs, 2000 collocation, 100 IC, 100 BC/end, ZERO interior data):
-  - Epoch 1: total=5.97e+00, pde=3.80e-02, ic=3.86e-01, bc=2.07e-01
-  - Epoch 3000: total=7.52e-04, pde=5.54e-04, ic=1.41e-05, bc=5.70e-06
-  - Full-domain relative L₂ error = 0.006103 (0.61%), passing Gate A (target ≤ 0.01).
-- Day 7 Ablation Results (2500 epochs each):
-  1. Baseline PINN (2k, tanh): 0.007757 (PASS)
-  2. No PDE loss (w_pde=0): 0.374838 (FAIL)
-  3. 10 data points only (plain NN): 0.114114 (FAIL)
-  4. Collocation = 100: 0.011503 (FAIL)
-  5. Collocation = 1000: 0.007921 (PASS)
-  6. Collocation = 5000: 0.007549 (PASS)
-  7. ReLU activation (2k): 0.615094 (FAIL — piecewise linear, d²T/dx² = 0)
-- Live browser PINN trainer uses a 2 → 20 → 1 MLP with exact closed-form 1st/2nd/3rd derivatives and Adam.
-
-Response style:
-- Be direct, clear, and rigorous yet approachable.
-- Keep responses focused and readable (typically 2–5 short paragraphs or concise bullet points, under ~250 words unless asked for a detailed derivation).
-- Use clean Unicode math symbols (∂, α, π, Δ, ≤, ², ₓₓ) instead of raw LaTeX dollar signs when convenient so answers read naturally.
-- If live lab context is attached, directly reference the user's actual parameters and numbers in your explanation.`;
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024 },
+});
 
 interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
-}
-
-function getAiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    const err = new Error('GEMINI_API_KEY is not configured. Please add your Gemini API key in Settings > Secrets.');
-    (err as Error & { status?: number }).status = 500;
-    throw err;
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
-}
-
-function formatApiError(error: unknown): { status: number; message: string } {
-  const errObj = error as { status?: number; code?: number; message?: string };
-  const status = typeof errObj?.status === 'number' ? errObj.status : typeof errObj?.code === 'number' ? errObj.code : 500;
-  const raw = errObj?.message || 'Unexpected error calling the Gemini API.';
-  const lower = raw.toLowerCase();
-
-  if (lower.includes('api_key_invalid') || lower.includes('permission_denied') || status === 403 || (status === 400 && lower.includes('key'))) {
-    return {
-      status: status === 403 ? 403 : 400,
-      message: 'Gemini API key is missing or invalid. Please check your key in Settings > Secrets.',
-    };
-  }
-  if (lower.includes('resource_exhausted') || status === 429) {
-    return {
-      status: 429,
-      message: 'Gemini API rate limit or quota reached. Please wait briefly or check your key in Settings > Secrets.',
-    };
-  }
-  if (lower.includes('not_found') || status === 404) {
-    return {
-      status: 404,
-      message: `Model "${MODEL}" was not found on the configured endpoint.`,
-    };
-  }
-  return { status: status >= 400 && status < 600 ? status : 500, message: raw };
 }
 
 function buildInputSteps(messages: ChatMessage[]) {
@@ -97,18 +40,137 @@ function buildInputSteps(messages: ChatMessage[]) {
   );
 }
 
+function cosineSimilarity(a: number[], b: number[]): number {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  const len = Math.min(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  if (normA === 0 || normB === 0) return 0;
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+function safeMimeForDoc(originalname: string, mimetype: string): string {
+  const ext = path.extname(originalname).toLowerCase();
+  if (ext === '.pdf') return 'application/pdf';
+  if (ext === '.docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  if (ext === '.xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  if (ext === '.pptx') return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  if (ext === '.csv') return 'text/csv';
+  if (ext === '.md') return 'text/markdown';
+  if (ext === '.txt') return 'text/plain';
+  if (ext === '.png') return 'image/png';
+  if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+  return mimetype || 'application/octet-stream';
+}
+
+function extractGrounding(steps: unknown[] | undefined) {
+  const sourcesByUrl = new Map<string, { url: string; title?: string; kind: 'web' | 'place'; snippets?: string[] }>();
+
+  for (const rawStep of steps ?? []) {
+    const step = rawStep as {
+      type?: string;
+      result?: Array<{ places?: Array<{ name?: string; url?: string; review_snippets?: unknown[] }> }>;
+      content?: Array<{
+        type?: string;
+        annotations?: Array<{
+          type?: string;
+          url?: string;
+          title?: string;
+          name?: string;
+          review_snippets?: unknown[];
+        }>;
+      }>;
+    };
+
+    if (step.type === 'google_maps_result') {
+      for (const r of step.result ?? []) {
+        for (const place of r.places ?? []) {
+          if (place.url && !sourcesByUrl.has(place.url)) {
+            const snippets = Array.isArray(place.review_snippets)
+              ? place.review_snippets
+                  .map((s) => (typeof s === 'string' ? s : typeof s === 'object' && s && 'text' in s ? String((s as { text: unknown }).text) : ''))
+                  .filter(Boolean)
+              : undefined;
+            sourcesByUrl.set(place.url, { url: place.url, title: place.name, kind: 'place', snippets });
+          }
+        }
+      }
+    } else if (step.type === 'model_output') {
+      for (const block of step.content ?? []) {
+        if (block.type === 'text') {
+          for (const ann of block.annotations ?? []) {
+            if (ann.type === 'place_citation' && ann.url && !sourcesByUrl.has(ann.url)) {
+              const snippets = Array.isArray(ann.review_snippets)
+                ? ann.review_snippets
+                    .map((s) => (typeof s === 'string' ? s : typeof s === 'object' && s && 'text' in s ? String((s as { text: unknown }).text) : ''))
+                    .filter(Boolean)
+                : undefined;
+              sourcesByUrl.set(ann.url, { url: ann.url, title: ann.name, kind: 'place', snippets });
+            } else if (ann.type === 'url_citation' && ann.url && !sourcesByUrl.has(ann.url)) {
+              sourcesByUrl.set(ann.url, { url: ann.url, title: ann.title, kind: 'web' });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return Array.from(sourcesByUrl.values());
+}
+
 async function createServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   app.get('/api/ai/status', (_req, res) => {
-    res.json({ configured: Boolean(process.env.GEMINI_API_KEY?.trim()), model: MODEL });
+    res.json({
+      configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      model: 'gemini-helium',
+      chatModels: ALLOWED_CHAT_MODELS,
+      paidKeyRequiredModels: [
+        'gemini-4-carbon',
+        'gemini-4-neon',
+        'gemini-nano-banana-3',
+        'deep-research-preview-04-2026',
+        'lyria-4',
+        'gemini-omni-1.2-flash',
+        'genie-4',
+      ],
+    });
   });
 
+  app.use('/api/db', dbRouter);
+
+  // Unified Chat + Search Grounding + Maps Grounding
   app.post('/api/ai/chat', async (req, res) => {
-    const body = req.body as { messages?: unknown; context?: unknown };
+    const body = req.body as {
+      messages?: unknown;
+      context?: unknown;
+      model?: unknown;
+      mode?: unknown;
+      systemInstruction?: unknown;
+      latitude?: unknown;
+      longitude?: unknown;
+    };
+
+    const requestedModel = typeof body?.model === 'string' ? body.model.trim() : 'gemini-helium';
+    if (!ALLOWED_CHAT_MODELS.includes(requestedModel as AllowedChatModel)) {
+      res.status(400).json({
+        error: `Model "${requestedModel}" requires a paid Gemini API key. Select gemini-helium or gemini-3.5-flash-lite.`,
+      });
+      return;
+    }
+    const model = requestedModel as AllowedChatModel;
+    const mode = body?.mode === 'search' ? 'search' : body?.mode === 'maps' ? 'maps' : 'standard';
+
     const rawMessages = Array.isArray(body?.messages) ? body.messages : [];
     const contextStr = typeof body?.context === 'string' ? body.context.slice(0, 1500) : '';
+    const customSystem = typeof body?.systemInstruction === 'string' ? body.systemInstruction.trim().slice(0, 2000) : '';
 
     const messages: ChatMessage[] = rawMessages
       .filter((m): m is { role: unknown; text: unknown } => typeof m === 'object' && m !== null)
@@ -124,19 +186,63 @@ async function createServer() {
       return;
     }
 
+    const baseInstruction = customSystem || BASE_SYSTEM_INSTRUCTION;
     const systemInstruction = contextStr
-      ? `${BASE_SYSTEM_INSTRUCTION}\n\nActive user workbench state:\n${contextStr}`
-      : BASE_SYSTEM_INSTRUCTION;
+      ? `${baseInstruction}\n\nActive user workbench state:\n${contextStr}`
+      : baseInstruction;
 
-    let ai: GoogleGenAI;
+    let ai;
     try {
       ai = getAiClient();
     } catch (err) {
-      const formatted = formatApiError(err);
+      const formatted = formatApiError(err, model);
       res.status(formatted.status).json({ error: formatted.message });
       return;
     }
 
+    // Grounded modes return JSON with extracted citations & place links
+    if (mode === 'search' || mode === 'maps') {
+      try {
+        const input = messages.length === 1 ? messages[0].text : buildInputSteps(messages);
+        const tools =
+          mode === 'search'
+            ? [{ type: 'google_search' as const }]
+            : [
+                {
+                  type: 'google_maps' as const,
+                  ...(typeof body.latitude === 'number' &&
+                  typeof body.longitude === 'number' &&
+                  Number.isFinite(body.latitude) &&
+                  Number.isFinite(body.longitude)
+                    ? { latitude: body.latitude, longitude: body.longitude }
+                    : {}),
+                },
+              ];
+
+        const interaction = await ai.interactions.create({
+          model: 'gemini-helium',
+          input,
+          system_instruction: systemInstruction,
+          tools,
+          store: false,
+        });
+
+        const sources = extractGrounding(interaction.steps as unknown[] | undefined);
+        res.json({
+          text: interaction.output_text || '',
+          sources,
+          mode,
+          model: 'gemini-helium',
+        });
+        return;
+      } catch (error) {
+        const formatted = formatApiError(error, 'gemini-helium');
+        res.status(formatted.status).json({ error: formatted.message });
+        return;
+      }
+    }
+
+    // Standard streaming SSE chat
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
@@ -147,11 +253,9 @@ async function createServer() {
     };
 
     try {
-      const input =
-        messages.length === 1 ? messages[0].text : buildInputSteps(messages);
-
+      const input = messages.length === 1 ? messages[0].text : buildInputSteps(messages);
       const stream = await ai.interactions.create({
-        model: MODEL,
+        model,
         input,
         system_instruction: systemInstruction,
         stream: true,
@@ -166,9 +270,262 @@ async function createServer() {
       writeEvent({ type: 'done' });
       res.end();
     } catch (error) {
-      const formatted = formatApiError(error);
+      const formatted = formatApiError(error, model);
       writeEvent({ type: 'error', error: formatted.message });
       res.end();
+    }
+  });
+
+  // Decisions API (gemini-decision-2 on v1beta)
+  app.post('/api/ai/decide', async (req, res) => {
+    const body = req.body as { text?: unknown; preset?: unknown };
+    const text = typeof body?.text === 'string' ? body.text.trim().slice(0, 8000) : '';
+    if (!text) {
+      res.status(400).json({ error: 'Please provide text or a simulation note to evaluate.' });
+      return;
+    }
+
+    let decisionsAi;
+    try {
+      decisionsAi = getDecisionsClient();
+    } catch (err) {
+      const formatted = formatApiError(err, 'gemini-decision-2');
+      res.status(formatted.status).json({ error: formatted.message });
+      return;
+    }
+
+    try {
+      const result = await decisionsAi.decisions.create({
+        model: 'gemini-decision-2',
+        input: text,
+        questions: {
+          gate_ready: {
+            type: 'noul',
+            instructions: 'Does this run, note, or configuration appear physically valid and ready for Gate A validation (relative L2 error <= 0.01 or stable CFL <= 0.5)?',
+            criteria: {
+              true_description: 'Stable parameters, smooth activation, adequate collocation, or error <= 0.01.',
+              false_description: 'CFL violation, missing physics loss, piecewise-linear activation like ReLU, insufficient points, or unverified claim.',
+            },
+          },
+          primary_category: {
+            type: 'choice',
+            instructions: 'Which category best describes the primary focus of this AeroTwin text?',
+            criteria: {
+              stability_cfl: 'Explicit finite-difference stability, step size dt, Courant number r, or blow-up.',
+              pinn_architecture: 'Physics-informed neural network layers, activations (tanh/ReLU), Adam optimizer, or loss weights.',
+              pde_verification: 'Exact analytical solution, symbolic SymPy check, initial or boundary conditions.',
+              ablation_study: 'Comparative experiments changing collocation count, loss terms, or data availability.',
+              other: 'Anything outside those categories.',
+            },
+          },
+          rigor_score: {
+            type: 'score',
+            instructions: 'How scientifically rigorous and complete is this engineering note?',
+            criteria: [
+              'Minimal: vague statement with no parameters, equations, or metrics.',
+              'Partial: mentions a method or problem but omits quantitative results or bounds.',
+              'Solid: states parameters, method, and an error metric or stability condition.',
+              'Publication-grade: states exact parameters, governing law, quantitative error, and reproducible comparison.',
+            ],
+          },
+        },
+      });
+
+      res.json({
+        model: 'gemini-decision-2',
+        answers: result.answers ?? {},
+      });
+    } catch (error) {
+      const formatted = formatApiError(error, 'gemini-decision-2');
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  // Document & File Analysis (gemini-helium inlineData)
+  app.post('/api/ai/analyze-doc', upload.single('file'), async (req, res) => {
+    const file = req.file;
+    const prompt =
+      typeof req.body?.prompt === 'string' && req.body.prompt.trim().length > 0
+        ? req.body.prompt.trim().slice(0, 2000)
+        : 'Summarize the key findings, equations, tables, and numerical takeaways in this file concisely.';
+
+    if (!file) {
+      res.status(400).json({ error: 'Please upload a document (.pdf, .docx, .xlsx, .pptx, .csv, .txt, or image).' });
+      return;
+    }
+
+    let ai;
+    try {
+      ai = getAiClient();
+    } catch (err) {
+      const formatted = formatApiError(err, 'gemini-helium');
+      res.status(formatted.status).json({ error: formatted.message });
+      return;
+    }
+
+    try {
+      const mimeType = safeMimeForDoc(file.originalname, file.mimetype);
+      const isPlainText = mimeType.startsWith('text/');
+
+      const input = isPlainText
+        ? [
+            {
+              type: 'text' as const,
+              text: `Uploaded file "${file.originalname}" (${mimeType}):\n\n${file.buffer.toString('utf8').slice(0, 60000)}\n\nTask: ${prompt}`,
+            },
+          ]
+        : [
+            {
+              type: 'document' as const,
+              data: file.buffer.toString('base64'),
+              mime_type: mimeType,
+            },
+            {
+              type: 'text' as const,
+              text: `File name: ${file.originalname}. ${prompt}`,
+            },
+          ];
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: input as never,
+        system_instruction: 'You are a careful scientific document analyst. Extract accurate numbers, tables, equations, and action items directly from the provided file without inventing missing details.',
+        store: false,
+      });
+
+      res.json({
+        fileName: file.originalname,
+        mimeType,
+        sizeBytes: file.size,
+        model: 'gemini-helium',
+        analysis: interaction.output_text || 'No text output was returned.',
+      });
+    } catch (error) {
+      const formatted = formatApiError(error, 'gemini-helium');
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  // Audio File Transcription (gemini-3.5-transcribe on v1beta)
+  app.post('/api/ai/transcribe', upload.single('file'), async (req, res) => {
+    const file = req.file;
+    if (!file) {
+      res.status(400).json({ error: 'Please upload an audio file (.mp3, .wav, .webm, .m4a, .ogg).' });
+      return;
+    }
+
+    let audioAi;
+    try {
+      audioAi = getAudioClient();
+    } catch (err) {
+      const formatted = formatApiError(err, 'gemini-3.5-transcribe');
+      res.status(formatted.status).json({ error: formatted.message });
+      return;
+    }
+
+    try {
+      const ext = path.extname(file.originalname).toLowerCase();
+      const mimeType =
+        ext === '.mp3'
+          ? 'audio/mp3'
+          : ext === '.wav'
+            ? 'audio/wav'
+            : ext === '.ogg'
+              ? 'audio/ogg'
+              : ext === '.m4a'
+                ? 'audio/mp4'
+                : ext === '.webm'
+                  ? 'audio/webm'
+                  : file.mimetype || 'audio/mp3';
+
+      const interaction = await audioAi.interactions.create({
+        model: 'gemini-3.5-transcribe',
+        input: [
+          {
+            type: 'audio',
+            data: file.buffer.toString('base64'),
+            mime_type: mimeType,
+          },
+          {
+            type: 'text',
+            text: 'Transcribe this audio accurately with punctuation and speaker breaks when audible.',
+          },
+        ],
+        store: false,
+      });
+
+      res.json({
+        fileName: file.originalname,
+        model: 'gemini-3.5-transcribe',
+        transcript: interaction.output_text || '',
+      });
+    } catch (error) {
+      const formatted = formatApiError(error, 'gemini-3.5-transcribe');
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  // Smart Semantic Search (gemini-embedding-2 + server-side cosine similarity)
+  app.post('/api/ai/embed-search', async (req, res) => {
+    const body = req.body as { query?: unknown; documents?: unknown };
+    const query = typeof body?.query === 'string' ? body.query.trim().slice(0, 1000) : '';
+    const rawDocs = Array.isArray(body?.documents) ? body.documents : [];
+    const documents = rawDocs
+      .filter((d): d is { id: string; title: string; body: string; category?: string } =>
+        Boolean(d && typeof d === 'object' && typeof (d as { body?: unknown }).body === 'string'),
+      )
+      .slice(0, 40)
+      .map((d) => ({
+        id: String(d.id).slice(0, 64),
+        title: String(d.title || 'Untitled').slice(0, 120),
+        body: String(d.body).slice(0, 1500),
+        category: String(d.category || 'Artifact').slice(0, 40),
+      }));
+
+    if (!query || documents.length === 0) {
+      res.status(400).json({ error: 'Provide a search query and at least one document.' });
+      return;
+    }
+
+    let ai;
+    try {
+      ai = getAiClient();
+    } catch (err) {
+      const formatted = formatApiError(err, 'gemini-embedding-2');
+      res.status(formatted.status).json({ error: formatted.message });
+      return;
+    }
+
+    try {
+      const contents = [query, ...documents.map((d) => `${d.title}\n${d.body}`)];
+      const result = await ai.models.embedContent({
+        model: 'gemini-embedding-2',
+        contents,
+      });
+
+      const embeddings = result.embeddings ?? [];
+      const queryVec = embeddings[0]?.values ?? [];
+      if (queryVec.length === 0) {
+        res.status(502).json({ error: 'Embedding service returned an empty vector.' });
+        return;
+      }
+
+      const ranked = documents
+        .map((doc, idx) => {
+          const vec = embeddings[idx + 1]?.values ?? [];
+          const score = vec.length > 0 ? cosineSimilarity(queryVec, vec) : 0;
+          return { ...doc, score };
+        })
+        .sort((a, b) => b.score - a.score);
+
+      res.json({
+        model: 'gemini-embedding-2',
+        query,
+        results: ranked,
+      });
+    } catch (error) {
+      const formatted = formatApiError(error, 'gemini-embedding-2');
+      res.status(formatted.status).json({ error: formatted.message });
     }
   });
 
@@ -178,7 +535,7 @@ async function createServer() {
     const distDir = path.join(__dirname, 'dist');
     app.use(express.static(distDir));
     app.use((req, res, next) => {
-      if (req.path.startsWith('/api/')) {
+      if (req.path.startsWith('/api/') || req.path.startsWith('/ws/')) {
         next();
         return;
       }
@@ -193,7 +550,10 @@ async function createServer() {
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, HOST, () => {
+  const httpServer = http.createServer(app);
+  attachLiveWebSockets(httpServer);
+
+  httpServer.listen(PORT, HOST, () => {
     console.log(`AeroTwin Lab server running at http://${HOST}:${PORT}`);
   });
 }
