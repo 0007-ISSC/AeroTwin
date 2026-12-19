@@ -1,0 +1,449 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Play, Pause, RotateCcw } from 'lucide-react';
+import { solveHeatFd1D } from '../math/heatSolvers';
+
+export const FdSolverView: React.FC = () => {
+  const [nx, setNx] = useState(51);
+  const [alpha, setAlpha] = useState(0.05);
+  const [dt, setDt] = useState(0.002);
+  const [tEnd, setTEnd] = useState(2.0);
+  const [playing, setPlaying] = useState(false);
+  const [viewMode, setViewMode] = useState<'interactive' | 'original'>('interactive');
+  const [probeIdx, setProbeIdx] = useState<number>(25);
+
+  const result = useMemo(() => solveHeatFd1D(nx, alpha, dt, tEnd), [nx, alpha, dt, tEnd]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const maxT = result.isStable ? 2.5 : 0.6;
+    const interval = window.setInterval(() => {
+      setTEnd((prev) => {
+        const next = Math.round((prev + 0.02) * 1000) / 1000;
+        if (next >= maxT) {
+          setPlaying(false);
+          return maxT;
+        }
+        return next;
+      });
+    }, 45);
+    return () => window.clearInterval(interval);
+  }, [playing, result.isStable]);
+
+  const applyPreset = (preset: 'stable' | 'unstable') => {
+    setPlaying(false);
+    setViewMode('interactive');
+    setNx(51);
+    setAlpha(0.05);
+    if (preset === 'stable') {
+      setDt(0.002);
+      setTEnd(2.0);
+    } else {
+      setDt(0.0052);
+      setTEnd(0.442);
+    }
+  };
+
+  const chart = useMemo(() => {
+    const width = 760;
+    const height = 340;
+    const padL = 56;
+    const padR = 24;
+    const padT = 22;
+    const padB = 42;
+    const plotW = width - padL - padR;
+    const plotH = height - padT - padB;
+
+    let yMax = 1.05;
+    let yMin = -0.05;
+    if (result.hasBlowUp) {
+      const bound = Math.min(Math.max(result.maxAbsU * 1.12, 1.5), 25);
+      yMax = bound;
+      yMin = -bound;
+    }
+
+    const xPx = (x: number) => padL + x * plotW;
+    const yPx = (y: number) => {
+      const clamped = Math.max(yMin, Math.min(yMax, y));
+      return padT + ((yMax - clamped) / (yMax - yMin)) * plotH;
+    };
+
+    const exactPath = result.x
+      .map((xi, i) => `${i === 0 ? 'M' : 'L'}${xPx(xi).toFixed(2)},${yPx(result.uExact[i]).toFixed(2)}`)
+      .join(' ');
+
+    const fdPath = result.x
+      .map((xi, i) => `${i === 0 ? 'M' : 'L'}${xPx(xi).toFixed(2)},${yPx(result.uFd[i]).toFixed(2)}`)
+      .join(' ');
+
+    const yTicks: number[] = [];
+    const tickCount = 5;
+    for (let i = 0; i <= tickCount; i++) {
+      yTicks.push(yMin + ((yMax - yMin) * i) / tickCount);
+    }
+
+    return { width, height, padL, padR, padT, padB, plotW, plotH, xPx, yPx, exactPath, fdPath, yTicks, yMin, yMax };
+  }, [result]);
+
+  const safeIdx = Math.min(Math.max(0, probeIdx), result.x.length - 1);
+  const probeX = result.x[safeIdx] ?? 0;
+  const probeFd = result.uFd[safeIdx] ?? 0;
+  const probeExact = result.uExact[safeIdx] ?? 0;
+
+  const handleSvgMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = ((e.clientX - rect.left) / rect.width) * chart.width;
+    const normX = (relX - chart.padL) / chart.plotW;
+    if (normX >= 0 && normX <= 1) {
+      setProbeIdx(Math.round(normX * (result.x.length - 1)));
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
+        <div>
+          <p className="text-xs font-mono text-slate-500">Day 5 · Ported from solver_fd_1d.py</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 mt-1">
+            Explicit 1D Finite-Difference Solver &amp; CFL Stability
+          </h1>
+        </div>
+        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-md">
+          <button
+            onClick={() => setViewMode('interactive')}
+            className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              viewMode === 'interactive' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Interactive Solver
+          </button>
+          <button
+            onClick={() => setViewMode('original')}
+            className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              viewMode === 'original' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Original Repo Figure
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'original' ? (
+        <div className="bg-white border border-slate-200 p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Matplotlib Output from Imported Repo (day5_fd_stability.png)
+            </h2>
+            <span className="text-xs font-mono text-slate-500">nx = 51 · α = 0.05 · r = 0.25 vs r = 0.65</span>
+          </div>
+          <img
+            src="/figures/day5_fd_stability.png"
+            alt="Original Day 5 Matplotlib comparison of stable FD (r = 0.25) versus unstable CFL violation (r = 0.65)"
+            className="w-full h-auto border border-slate-200"
+            referrerPolicy="no-referrer"
+          />
+          <p className="text-xs text-slate-600 mt-4 leading-relaxed">
+            Left: Explicit scheme inside the CFL stability limit (r = 0.25 ≤ 0.5) tracks the exact analytical solution
+            across t = 0.0, 0.5, 1.0, and 2.0 s with 0.000162 relative L₂ error. Right: Increasing Δt to 0.0052 s (r =
+            0.65) amplifies rounding error into zig-zag oscillations reaching max |u| = 4.67 by t = 0.442 s.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Control Rail */}
+          <aside className="lg:col-span-4 bg-white border border-slate-200 p-5 space-y-5">
+            <div>
+              <span className="text-xs font-medium text-slate-500 block mb-2">Repository Presets</span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => applyPreset('stable')}
+                  className={`px-3 py-2 text-xs font-medium border transition-colors cursor-pointer ${
+                    result.isStable && Math.abs(result.r - 0.25) < 0.01
+                      ? 'border-blue-600 bg-blue-50 text-blue-800'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  Stable (r = 0.25)
+                </button>
+                <button
+                  onClick={() => applyPreset('unstable')}
+                  className={`px-3 py-2 text-xs font-medium border transition-colors cursor-pointer ${
+                    !result.isStable && Math.abs(result.r - 0.65) < 0.01
+                      ? 'border-amber-600 bg-amber-50 text-amber-900'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  Blow-Up (r = 0.65)
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-4 pt-4 border-t border-slate-100">
+              <div>
+                <div className="flex justify-between text-xs mb-1.5">
+                  <label htmlFor="fd-nx" className="font-medium text-slate-700">
+                    Spatial Nodes (nx)
+                  </label>
+                  <span className="font-mono-tabular text-slate-900">{nx}</span>
+                </div>
+                <input
+                  id="fd-nx"
+                  type="range"
+                  min={15}
+                  max={81}
+                  step={2}
+                  value={nx}
+                  onChange={(e) => setNx(parseInt(e.target.value, 10))}
+                  className="lab-slider"
+                />
+                <p className="text-[11px] font-mono text-slate-500 mt-1">Δx = {result.dx.toFixed(4)} m</p>
+              </div>
+
+              <div>
+                <div className="flex justify-between text-xs mb-1.5">
+                  <label htmlFor="fd-alpha" className="font-medium text-slate-700">
+                    Diffusivity (α)
+                  </label>
+                  <span className="font-mono-tabular text-slate-900">{alpha.toFixed(3)} m²/s</span>
+                </div>
+                <input
+                  id="fd-alpha"
+                  type="range"
+                  min={0.01}
+                  max={0.12}
+                  step={0.005}
+                  value={alpha}
+                  onChange={(e) => setAlpha(parseFloat(e.target.value))}
+                  className="lab-slider"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-xs mb-1.5">
+                  <label htmlFor="fd-dt" className="font-medium text-slate-700">
+                    Time Step (Δt)
+                  </label>
+                  <span className="font-mono-tabular text-slate-900">{dt.toFixed(4)} s</span>
+                </div>
+                <input
+                  id="fd-dt"
+                  type="range"
+                  min={0.0005}
+                  max={0.007}
+                  step={0.0001}
+                  value={dt}
+                  onChange={(e) => setDt(parseFloat(e.target.value))}
+                  className="lab-slider"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-xs mb-1.5">
+                  <label htmlFor="fd-tend" className="font-medium text-slate-700">
+                    Simulation Time (t)
+                  </label>
+                  <span className="font-mono-tabular text-slate-900">{tEnd.toFixed(3)} s</span>
+                </div>
+                <input
+                  id="fd-tend"
+                  type="range"
+                  min={0}
+                  max={result.isStable ? 3.0 : 0.7}
+                  step={0.002}
+                  value={Math.min(tEnd, result.isStable ? 3.0 : 0.7)}
+                  onChange={(e) => {
+                    setPlaying(false);
+                    setTEnd(parseFloat(e.target.value));
+                  }}
+                  className="lab-slider"
+                />
+                <p className="text-[11px] font-mono text-slate-500 mt-1">{result.nSteps} explicit FTCS steps</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-4 border-t border-slate-100">
+              <button
+                onClick={() => {
+                  if (!playing && tEnd >= (result.isStable ? 2.5 : 0.6)) setTEnd(0);
+                  setPlaying((p) => !p);
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer"
+              >
+                {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                {playing ? 'Pause' : 'Play Time'}
+              </button>
+              <button
+                onClick={() => applyPreset('stable')}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                aria-label="Reset FD solver defaults"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset
+              </button>
+            </div>
+          </aside>
+
+          {/* Main Viewport */}
+          <section className="lg:col-span-8 space-y-4">
+            {/* Telemetry Readout Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-white border border-slate-200 p-4">
+                <div className="text-[11px] text-slate-500">Diffusion Number r</div>
+                <div
+                  className={`font-mono-tabular text-xl font-semibold mt-1 ${
+                    result.isStable ? 'text-slate-900' : 'text-amber-700'
+                  }`}
+                >
+                  {result.r.toFixed(3)}
+                </div>
+                <div className={`text-[11px] font-mono mt-1 ${result.isStable ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  {result.isStable ? '● Nominal (≤ 0.5)' : '▲ CFL Violation'}
+                </div>
+              </div>
+
+              <div className="bg-white border border-slate-200 p-4">
+                <div className="text-[11px] text-slate-500">Relative L₂ Error</div>
+                <div className="font-mono-tabular text-xl font-semibold text-slate-900 mt-1">
+                  {result.relL2 < 10 ? result.relL2.toFixed(6) : result.relL2.toExponential(2)}
+                </div>
+                <div className="text-[11px] font-mono text-slate-500 mt-1">vs exact u(x, t)</div>
+              </div>
+
+              <div className="bg-white border border-slate-200 p-4">
+                <div className="text-[11px] text-slate-500">Max |u_FD|</div>
+                <div className="font-mono-tabular text-xl font-semibold text-slate-900 mt-1">
+                  {result.maxAbsU < 100 ? result.maxAbsU.toFixed(4) : result.maxAbsU.toExponential(2)}
+                </div>
+                <div className="text-[11px] font-mono text-slate-500 mt-1">
+                  exact {result.maxAbsExact.toFixed(4)}
+                </div>
+              </div>
+
+              <div className="bg-white border border-slate-200 p-4">
+                <div className="text-[11px] text-slate-500">Probe x = {probeX.toFixed(2)} m</div>
+                <div className="font-mono-tabular text-xl font-semibold text-slate-900 mt-1">
+                  {Math.abs(probeFd) < 100 ? probeFd.toFixed(4) : probeFd.toExponential(1)}
+                </div>
+                <div className="text-[11px] font-mono text-slate-500 mt-1">
+                  |err| {Math.abs(probeFd - probeExact).toExponential(1)}
+                </div>
+              </div>
+            </div>
+
+            {/* Chart */}
+            <div className="bg-white border border-slate-200 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+                <span className="text-sm font-semibold text-slate-900">
+                  Temperature Profile u(x, t = {tEnd.toFixed(3)} s)
+                </span>
+                <div className="flex items-center gap-4 text-xs font-mono text-slate-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3 h-0.5 bg-slate-900 inline-block" aria-hidden="true" />
+                    Exact
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`w-3 h-0.5 inline-block ${result.isStable ? 'bg-blue-600' : 'bg-amber-600'}`}
+                      aria-hidden="true"
+                    />
+                    Explicit FD
+                  </span>
+                </div>
+              </div>
+
+              <div className="w-full overflow-x-auto">
+                <svg
+                  viewBox={`0 0 ${chart.width} ${chart.height}`}
+                  className="w-full h-auto cursor-crosshair select-none"
+                  onMouseMove={handleSvgMove}
+                  role="img"
+                  aria-label="1D finite-difference simulation versus exact solution"
+                >
+                  {chart.yTicks.map((tick, i) => (
+                    <g key={i}>
+                      <line
+                        x1={chart.padL}
+                        x2={chart.width - chart.padR}
+                        y1={chart.yPx(tick)}
+                        y2={chart.yPx(tick)}
+                        stroke={Math.abs(tick) < 1e-6 ? '#94a3b8' : '#e2e8f0'}
+                        strokeWidth={1}
+                      />
+                      <text
+                        x={chart.padL - 8}
+                        y={chart.yPx(tick) + 4}
+                        textAnchor="end"
+                        fontSize="11"
+                        className="font-mono fill-slate-500"
+                      >
+                        {tick.toFixed(Math.abs(chart.yMax) > 3 ? 1 : 2)}
+                      </text>
+                    </g>
+                  ))}
+
+                  {[0, 0.25, 0.5, 0.75, 1.0].map((tick) => (
+                    <text
+                      key={tick}
+                      x={chart.xPx(tick)}
+                      y={chart.height - chart.padB + 18}
+                      textAnchor="middle"
+                      fontSize="11"
+                      className="font-mono fill-slate-500"
+                    >
+                      {tick.toFixed(2)}
+                    </text>
+                  ))}
+
+                  <path d={chart.exactPath} fill="none" stroke="#0f172a" strokeWidth={2.2} />
+                  <path
+                    d={chart.fdPath}
+                    fill="none"
+                    stroke={result.isStable ? '#2563eb' : '#d97706'}
+                    strokeWidth={1.6}
+                  />
+
+                  {result.x.map((xi, i) => {
+                    if (result.isStable && i % 2 !== 0 && i !== result.x.length - 1) return null;
+                    return (
+                      <circle
+                        key={i}
+                        cx={chart.xPx(xi)}
+                        cy={chart.yPx(result.uFd[i])}
+                        r={result.isStable ? 2.6 : 2.3}
+                        fill={result.isStable ? '#2563eb' : '#d97706'}
+                      />
+                    );
+                  })}
+
+                  <line
+                    x1={chart.xPx(probeX)}
+                    x2={chart.xPx(probeX)}
+                    y1={chart.padT}
+                    y2={chart.height - chart.padB}
+                    stroke="#64748b"
+                    strokeWidth={1}
+                    strokeDasharray="3 3"
+                  />
+
+                  <text
+                    x={chart.padL + chart.plotW / 2}
+                    y={chart.height - 6}
+                    textAnchor="middle"
+                    fontSize="11"
+                    className="font-mono fill-slate-600"
+                  >
+                    Rod position x (m)
+                  </text>
+                </svg>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-500">
+                <span>Formula: r = α·Δt / Δx² = {result.r.toFixed(4)}</span>
+                <span>Update: uᵢⁿ⁺¹ = uᵢⁿ + r·(uᵢ₊₁ⁿ − 2uᵢⁿ + uᵢ₋₁ⁿ)</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+};

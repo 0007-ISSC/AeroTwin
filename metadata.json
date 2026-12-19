@@ -1,0 +1,5 @@
+{
+  "name": "AeroTwin Lab",
+  "description": "Interactive Week 1 1D Heat-Equation Workbench: explicit finite-difference CFL solver, 2D plate heatmap, exact PDE verifier, live browser-side PINN trainer, Day 7 ablation studies, and learning journal from 0007-ISSC/AeroTwin.",
+  "requestFramePermissions": []
+}
