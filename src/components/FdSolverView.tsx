@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Play, Pause, RotateCcw } from 'lucide-react';
 import { solveHeatFd1D } from '../math/heatSolvers';
+import { MaterialPresetSelector } from './MaterialPresetSelector';
 
 interface FdSolverViewProps {
   onAskAi?: (prompt: string, context: string) => void;
@@ -202,23 +203,26 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                 <p className="text-[11px] font-mono text-slate-500 mt-1">Δx = {result.dx.toFixed(4)} m</p>
               </div>
 
-              <div>
-                <div className="flex justify-between text-xs mb-1.5">
-                  <label htmlFor="fd-alpha" className="font-medium text-slate-700">
-                    Diffusivity (α)
-                  </label>
-                  <span className="font-mono-tabular text-slate-900">{alpha.toFixed(3)} m²/s</span>
+              <div className="space-y-3">
+                <MaterialPresetSelector alpha={alpha} onSelect={(a) => setAlpha(a)} />
+                <div>
+                  <div className="flex justify-between text-xs mb-1.5">
+                    <label htmlFor="fd-alpha" className="font-medium text-slate-700">
+                      Diffusivity (α)
+                    </label>
+                    <span className="font-mono-tabular text-slate-900">{alpha.toFixed(3)} m²/s</span>
+                  </div>
+                  <input
+                    id="fd-alpha"
+                    type="range"
+                    min={0.01}
+                    max={0.12}
+                    step={0.001}
+                    value={alpha}
+                    onChange={(e) => setAlpha(parseFloat(e.target.value))}
+                    className="lab-slider"
+                  />
                 </div>
-                <input
-                  id="fd-alpha"
-                  type="range"
-                  min={0.01}
-                  max={0.12}
-                  step={0.005}
-                  value={alpha}
-                  onChange={(e) => setAlpha(parseFloat(e.target.value))}
-                  className="lab-slider"
-                />
               </div>
 
               <div>

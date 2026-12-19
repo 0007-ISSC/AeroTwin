@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { computeGradientBenchmark, exactPlate2D } from '../math/heatSolvers';
+import { MaterialPresetSelector } from './MaterialPresetSelector';
 
 type Palette = 'thermal' | 'cobalt' | 'coolwarm';
 
@@ -196,6 +197,8 @@ export const PlateAndAutogradView: React.FC = () => {
             </div>
           </div>
 
+          <MaterialPresetSelector alpha={plateAlpha} onSelect={(a) => setPlateAlpha(a)} />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
               <div className="flex justify-between text-xs mb-1.5">
@@ -228,7 +231,7 @@ export const PlateAndAutogradView: React.FC = () => {
                 type="range"
                 min={0.01}
                 max={0.12}
-                step={0.005}
+                step={0.001}
                 value={plateAlpha}
                 onChange={(e) => setPlateAlpha(parseFloat(e.target.value))}
                 className="lab-slider"

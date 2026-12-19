@@ -12,6 +12,54 @@ export interface FdSimulationResult {
   hasBlowUp: boolean;
 }
 
+export interface MaterialPreset {
+  id: string;
+  name: string;
+  /** Scaled workbench diffusivity (matches real mm²/s × 10⁻³ so ratios are exact) */
+  alpha: number;
+  /** Real room-temperature thermal diffusivity in SI units (m²/s) */
+  realAlphaLabel: string;
+  note: string;
+}
+
+export const MATERIAL_PRESETS: MaterialPreset[] = [
+  {
+    id: 'copper',
+    name: 'Copper',
+    alpha: 0.111,
+    realAlphaLabel: '1.11×10⁻⁴ m²/s',
+    note: 'Highest conductivity; fastest decay and tightest CFL step limit.',
+  },
+  {
+    id: 'aluminum',
+    name: 'Aluminum',
+    alpha: 0.097,
+    realAlphaLabel: '9.70×10⁻⁵ m²/s',
+    note: 'Light aerospace alloy with rapid thermal equilibration.',
+  },
+  {
+    id: 'benchmark',
+    name: 'Week 1 Default',
+    alpha: 0.05,
+    realAlphaLabel: '0.050 (scaled)',
+    note: 'Original AeroTwin Week 1 benchmark diffusivity.',
+  },
+  {
+    id: 'iron',
+    name: 'Cast Iron',
+    alpha: 0.023,
+    realAlphaLabel: '2.30×10⁻⁵ m²/s',
+    note: 'Moderate thermal diffusion; slower transient cooling.',
+  },
+  {
+    id: 'steel',
+    name: 'Steel',
+    alpha: 0.012,
+    realAlphaLabel: '1.20×10⁻⁵ m²/s',
+    note: 'Low carbon/stainless steel; retains peak heat longest.',
+  },
+];
+
 /** Exact analytical solution: u(x, t) = exp(-alpha * pi^2 * t) * sin(pi * x) */
 export function exactSolution1D(x: number, t: number, alpha: number): number {
   return Math.exp(-alpha * Math.PI * Math.PI * t) * Math.sin(Math.PI * x);
