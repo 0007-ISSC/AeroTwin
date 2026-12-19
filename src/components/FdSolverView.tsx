@@ -2,7 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Play, Pause, RotateCcw } from 'lucide-react';
 import { solveHeatFd1D } from '../math/heatSolvers';
 
-export const FdSolverView: React.FC = () => {
+interface FdSolverViewProps {
+  onAskAi?: (prompt: string, context: string) => void;
+}
+
+export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
   const [nx, setNx] = useState(51);
   const [alpha, setAlpha] = useState(0.05);
   const [dt, setDt] = useState(0.002);
@@ -438,7 +442,22 @@ export const FdSolverView: React.FC = () => {
 
               <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-500">
                 <span>Formula: r = α·Δt / Δx² = {result.r.toFixed(4)}</span>
-                <span>Update: uᵢⁿ⁺¹ = uᵢⁿ + r·(uᵢ₊₁ⁿ − 2uᵢⁿ + uᵢ₋₁ⁿ)</span>
+                <div className="flex items-center gap-4">
+                  <span>Update: uᵢⁿ⁺¹ = uᵢⁿ + r·(uᵢ₊₁ⁿ − 2uᵢⁿ + uᵢ₋₁ⁿ)</span>
+                  {onAskAi && (
+                    <button
+                      onClick={() =>
+                        onAskAi(
+                          'Explain my current finite-difference simulation result, stability, and how to improve accuracy.',
+                          `FD Solver · nx=${nx}, Δx=${result.dx.toFixed(4)} m, α=${alpha}, Δt=${dt} s, t=${tEnd.toFixed(3)} s, r=${result.r.toFixed(4)} (${result.isStable ? 'Stable ≤ 0.5' : 'CFL VIOLATION > 0.5'}), relL2=${result.relL2.toExponential(3)}, max|u_FD|=${result.maxAbsU.toFixed(4)} (exact ${result.maxAbsExact.toFixed(4)})`,
+                        )
+                      }
+                      className="font-sans font-medium text-blue-600 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Explain Run
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </section>

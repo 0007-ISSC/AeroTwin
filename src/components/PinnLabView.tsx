@@ -3,7 +3,11 @@ import { Play, Square, RotateCcw } from 'lucide-react';
 import { DAY6_TRAINING_LOGS, DAY7_ABLATIONS, REPO_META } from '../data/repoData';
 import { ActivationKind, MiniHeatPinn, PinnLossPoint, PinnSnapshot } from '../math/miniPinn';
 
-export const PinnLabView: React.FC = () => {
+interface PinnLabViewProps {
+  onAskAi?: (prompt: string, context: string) => void;
+}
+
+export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
   const [subTab, setSubTab] = useState<'trainer' | 'ablations' | 'original'>('trainer');
   const [selectedAblationId, setSelectedAblationId] = useState<number>(1);
 
@@ -423,6 +427,22 @@ export const PinnLabView: React.FC = () => {
                   Run ReLU Failure (d²T/dx² = 0)
                 </button>
               </div>
+              {onAskAi && (
+                <button
+                  onClick={() => {
+                    const ctx = snapshot
+                      ? `Live PINN Lab · activation=${activation}, w_pde=${wPde}, n_col=${nCol}, epoch=${snapshot.epoch}/${targetEpochs}, relL2=${snapshot.relL2.toFixed(5)}, totalLoss=${snapshot.loss.total.toExponential(2)}, pdeLoss=${snapshot.loss.pde.toExponential(2)}, icLoss=${snapshot.loss.ic.toExponential(2)}, bcLoss=${snapshot.loss.bc.toExponential(2)}, meanAbsResidual=${snapshot.meanAbsResidual.toFixed(4)}`
+                      : `PINN Lab · configured activation=${activation}, w_pde=${wPde}, n_col=${nCol}, epochs=${targetEpochs} (not yet trained)`;
+                    const prompt = snapshot
+                      ? 'Analyze my live browser PINN training run, explain what the current losses and relative L₂ error tell us, and suggest what to test next.'
+                      : 'Explain what will happen if I train the 1D heat PINN with my current settings (activation, PDE weight, and collocation count).';
+                    onAskAi(prompt, ctx);
+                  }}
+                  className="mt-3 w-full px-3 py-2 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
+                >
+                  Explain Run with AI
+                </button>
+              )}
             </div>
           </aside>
 
