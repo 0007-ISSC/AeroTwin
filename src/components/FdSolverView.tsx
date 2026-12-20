@@ -14,6 +14,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
   const [tEnd, setTEnd] = useState(2.0);
   const [playing, setPlaying] = useState(false);
   const [viewMode, setViewMode] = useState<'interactive' | 'original'>('interactive');
+  const [compareMode, setCompareMode] = useState<'overlay' | 'side-by-side'>('overlay');
   const [probeIdx, setProbeIdx] = useState<number>(25);
 
   const result = useMemo(() => solveHeatFd1D(nx, alpha, dt, tEnd), [nx, alpha, dt, tEnd]);
@@ -48,23 +49,25 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
     }
   };
 
-  const chart = useMemo(() => {
-    const width = 760;
-    const height = 340;
-    const padL = 56;
-    const padR = 24;
-    const padT = 22;
-    const padB = 42;
-    const plotW = width - padL - padR;
-    const plotH = height - padT - padB;
-
-    let yMax = 1.05;
-    let yMin = -0.05;
+  const { yMin, yMax, yTicks } = useMemo(() => {
+    let maxVal = 1.05;
+    let minVal = -0.05;
     if (result.hasBlowUp) {
       const bound = Math.min(Math.max(result.maxAbsU * 1.12, 1.5), 25);
-      yMax = bound;
-      yMin = -bound;
+      maxVal = bound;
+      minVal = -bound;
     }
+    const ticks: number[] = [];
+    const tickCount = 5;
+    for (let i = 0; i <= tickCount; i++) {
+      ticks.push(minVal + ((maxVal - minVal) * i) / tickCount);
+    }
+    return { yMin: minVal, yMax: maxVal, yTicks: ticks };
+  }, [result.hasBlowUp, result.maxAbsU]);
+
+  const buildChart = (width: number, height: number, padL: number, padR: number, padT: number, padB: number) => {
+    const plotW = width - padL - padR;
+    const plotH = height - padT - padB;
 
     const xPx = (x: number) => padL + x * plotW;
     const yPx = (y: number) => {
@@ -80,24 +83,45 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
       .map((xi, i) => `${i === 0 ? 'M' : 'L'}${xPx(xi).toFixed(2)},${yPx(result.uFd[i]).toFixed(2)}`)
       .join(' ');
 
-    const yTicks: number[] = [];
-    const tickCount = 5;
-    for (let i = 0; i <= tickCount; i++) {
-      yTicks.push(yMin + ((yMax - yMin) * i) / tickCount);
-    }
-
     return { width, height, padL, padR, padT, padB, plotW, plotH, xPx, yPx, exactPath, fdPath, yTicks, yMin, yMax };
+  };
+
+  const chart = useMemo(
+    () => buildChart(760, 340, 56, 24, 22, 42),
+    [result, yMin, yMax, yTicks],
+  );
+
+  const sideChart = useMemo(
+    () => buildChart(420, 280, 48, 16, 18, 40),
+    [result, yMin, yMax, yTicks],
+  );
+
+  const maxAbsErr = useMemo(() => {
+    let maxE = 0;
+    for (let i = 0; i < result.x.length; i++) {
+      const e = Math.abs(result.uFd[i] - result.uExact[i]);
+      if (e > maxE) maxE = e;
+    }
+    return maxE;
   }, [result]);
 
   const safeIdx = Math.min(Math.max(0, probeIdx), result.x.length - 1);
   const probeX = result.x[safeIdx] ?? 0;
   const probeFd = result.uFd[safeIdx] ?? 0;
   const probeExact = result.uExact[safeIdx] ?? 0;
+  const probeDiff = probeFd - probeExact;
 
-  const handleSvgMove = (e: React.MouseEvent<SVGSVGElement>) => {
+  const formatVal = (val: number) => (Math.abs(val) < 100 ? val.toFixed(4) : val.toExponential(2));
+
+  const handleSvgMove = (
+    e: React.MouseEvent<SVGSVGElement>,
+    width: number,
+    padL: number,
+    plotW: number,
+  ) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const relX = ((e.clientX - rect.left) / rect.width) * chart.width;
-    const normX = (relX - chart.padL) / chart.plotW;
+    const relX = ((e.clientX - rect.left) / rect.width) * width;
+    const normX = (relX - padL) / plotW;
     if (normX >= 0 && normX <= 1) {
       setProbeIdx(Math.round(normX * (result.x.length - 1)));
     }
@@ -339,110 +363,377 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
 
             {/* Chart */}
             <div className="bg-white border border-slate-200 rounded-lg panel-surface p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
-                <span className="text-sm font-semibold text-slate-900">
-                  Temperature Profile u(x, t = {tEnd.toFixed(3)} s)
-                </span>
-                <div className="flex items-center gap-4 text-xs font-mono text-slate-600">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-3 h-0.5 bg-slate-900 inline-block" aria-hidden="true" />
-                    Exact
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-sm font-semibold text-slate-900">
+                    Temperature Profile u(x, t = {tEnd.toFixed(3)} s)
                   </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`w-3 h-0.5 inline-block ${result.isStable ? 'bg-blue-600' : 'bg-amber-600'}`}
-                      aria-hidden="true"
-                    />
-                    Explicit FD
-                  </span>
+                  {compareMode === 'overlay' ? (
+                    <div className="flex items-center gap-3 text-xs font-mono text-slate-600">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-3 h-0.5 bg-slate-900 dark:bg-slate-200 inline-block" aria-hidden="true" />
+                        Exact
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className={`w-3 h-0.5 inline-block ${result.isStable ? 'bg-blue-600' : 'bg-amber-600'}`}
+                          aria-hidden="true"
+                        />
+                        Explicit FTCS
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] font-mono text-slate-500">
+                      Shared y-scale [{yMin.toFixed(Math.abs(yMax) > 3 ? 1 : 2)}, {yMax.toFixed(Math.abs(yMax) > 3 ? 1 : 2)}]
+                    </span>
+                  )}
+                </div>
+
+                <div
+                  className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-md border border-slate-200"
+                  role="group"
+                  aria-label="Chart comparison layout"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={compareMode === 'overlay'}
+                    onClick={() => setCompareMode('overlay')}
+                    className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      compareMode === 'overlay'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Overlay
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={compareMode === 'side-by-side'}
+                    onClick={() => setCompareMode('side-by-side')}
+                    className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      compareMode === 'side-by-side'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Side-by-Side
+                  </button>
                 </div>
               </div>
 
-              <div className="w-full overflow-x-auto">
-                <svg
-                  viewBox={`0 0 ${chart.width} ${chart.height}`}
-                  className="w-full h-auto cursor-crosshair select-none"
-                  onMouseMove={handleSvgMove}
-                  role="img"
-                  aria-label="1D finite-difference simulation versus exact solution"
-                >
-                  {chart.yTicks.map((tick, i) => (
-                    <g key={i}>
-                      <line
-                        x1={chart.padL}
-                        x2={chart.width - chart.padR}
-                        y1={chart.yPx(tick)}
-                        y2={chart.yPx(tick)}
-                        stroke={Math.abs(tick) < 1e-6 ? '#94a3b8' : '#e2e8f0'}
-                        strokeWidth={1}
-                      />
+              {compareMode === 'overlay' ? (
+                <div className="w-full overflow-x-auto">
+                  <svg
+                    viewBox={`0 0 ${chart.width} ${chart.height}`}
+                    className="w-full h-auto cursor-crosshair select-none"
+                    onMouseMove={(e) => handleSvgMove(e, chart.width, chart.padL, chart.plotW)}
+                    role="img"
+                    aria-label="1D finite-difference simulation versus exact solution overlay"
+                  >
+                    {chart.yTicks.map((tick, i) => (
+                      <g key={i}>
+                        <line
+                          x1={chart.padL}
+                          x2={chart.width - chart.padR}
+                          y1={chart.yPx(tick)}
+                          y2={chart.yPx(tick)}
+                          stroke={Math.abs(tick) < 1e-6 ? '#94a3b8' : '#e2e8f0'}
+                          strokeWidth={1}
+                        />
+                        <text
+                          x={chart.padL - 8}
+                          y={chart.yPx(tick) + 4}
+                          textAnchor="end"
+                          fontSize="11"
+                          className="font-mono fill-slate-500"
+                        >
+                          {tick.toFixed(Math.abs(chart.yMax) > 3 ? 1 : 2)}
+                        </text>
+                      </g>
+                    ))}
+
+                    {[0, 0.25, 0.5, 0.75, 1.0].map((tick) => (
                       <text
-                        x={chart.padL - 8}
-                        y={chart.yPx(tick) + 4}
-                        textAnchor="end"
+                        key={tick}
+                        x={chart.xPx(tick)}
+                        y={chart.height - chart.padB + 18}
+                        textAnchor="middle"
                         fontSize="11"
                         className="font-mono fill-slate-500"
                       >
-                        {tick.toFixed(Math.abs(chart.yMax) > 3 ? 1 : 2)}
+                        {tick.toFixed(2)}
                       </text>
-                    </g>
-                  ))}
+                    ))}
 
-                  {[0, 0.25, 0.5, 0.75, 1.0].map((tick) => (
+                    <path d={chart.exactPath} fill="none" stroke="#0f172a" strokeWidth={2.2} />
+                    <path
+                      d={chart.fdPath}
+                      fill="none"
+                      stroke={result.isStable ? '#2563eb' : '#d97706'}
+                      strokeWidth={1.6}
+                    />
+
+                    {result.x.map((xi, i) => {
+                      if (result.isStable && i % 2 !== 0 && i !== result.x.length - 1) return null;
+                      return (
+                        <circle
+                          key={i}
+                          cx={chart.xPx(xi)}
+                          cy={chart.yPx(result.uFd[i])}
+                          r={result.isStable ? 2.6 : 2.3}
+                          fill={result.isStable ? '#2563eb' : '#d97706'}
+                        />
+                      );
+                    })}
+
+                    <line
+                      x1={chart.xPx(probeX)}
+                      x2={chart.xPx(probeX)}
+                      y1={chart.padT}
+                      y2={chart.height - chart.padB}
+                      stroke="#64748b"
+                      strokeWidth={1}
+                      strokeDasharray="3 3"
+                    />
+
                     <text
-                      key={tick}
-                      x={chart.xPx(tick)}
-                      y={chart.height - chart.padB + 18}
+                      x={chart.padL + chart.plotW / 2}
+                      y={chart.height - 6}
                       textAnchor="middle"
                       fontSize="11"
-                      className="font-mono fill-slate-500"
+                      className="font-mono fill-slate-600"
                     >
-                      {tick.toFixed(2)}
+                      Rod position x (m)
                     </text>
-                  ))}
+                  </svg>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Left Panel: Explicit FTCS */}
+                    <div className="border border-slate-200 rounded-md bg-slate-50 p-3">
+                      <div className="flex items-center justify-between gap-2 mb-2 px-1">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                          <span
+                            className={`w-2.5 h-0.5 inline-block ${result.isStable ? 'bg-blue-600' : 'bg-amber-600'}`}
+                            aria-hidden="true"
+                          />
+                          Explicit FTCS
+                        </span>
+                        <span
+                          className={`text-[11px] font-mono-tabular ${
+                            result.isStable ? 'text-blue-600' : 'text-amber-700'
+                          }`}
+                        >
+                          u_FD = {formatVal(probeFd)}
+                        </span>
+                      </div>
+                      <svg
+                        viewBox={`0 0 ${sideChart.width} ${sideChart.height}`}
+                        className="w-full h-auto cursor-crosshair select-none"
+                        onMouseMove={(e) => handleSvgMove(e, sideChart.width, sideChart.padL, sideChart.plotW)}
+                        role="img"
+                        aria-label="Explicit FTCS finite-difference temperature profile"
+                      >
+                        {sideChart.yTicks.map((tick, i) => (
+                          <g key={i}>
+                            <line
+                              x1={sideChart.padL}
+                              x2={sideChart.width - sideChart.padR}
+                              y1={sideChart.yPx(tick)}
+                              y2={sideChart.yPx(tick)}
+                              stroke={Math.abs(tick) < 1e-6 ? '#94a3b8' : '#e2e8f0'}
+                              strokeWidth={1}
+                            />
+                            <text
+                              x={sideChart.padL - 7}
+                              y={sideChart.yPx(tick) + 4}
+                              textAnchor="end"
+                              fontSize="10.5"
+                              className="font-mono fill-slate-500"
+                            >
+                              {tick.toFixed(Math.abs(sideChart.yMax) > 3 ? 1 : 2)}
+                            </text>
+                          </g>
+                        ))}
 
-                  <path d={chart.exactPath} fill="none" stroke="#0f172a" strokeWidth={2.2} />
-                  <path
-                    d={chart.fdPath}
-                    fill="none"
-                    stroke={result.isStable ? '#2563eb' : '#d97706'}
-                    strokeWidth={1.6}
-                  />
+                        {[0, 0.25, 0.5, 0.75, 1.0].map((tick) => (
+                          <text
+                            key={tick}
+                            x={sideChart.xPx(tick)}
+                            y={sideChart.height - sideChart.padB + 16}
+                            textAnchor="middle"
+                            fontSize="10.5"
+                            className="font-mono fill-slate-500"
+                          >
+                            {tick.toFixed(2)}
+                          </text>
+                        ))}
 
-                  {result.x.map((xi, i) => {
-                    if (result.isStable && i % 2 !== 0 && i !== result.x.length - 1) return null;
-                    return (
-                      <circle
-                        key={i}
-                        cx={chart.xPx(xi)}
-                        cy={chart.yPx(result.uFd[i])}
-                        r={result.isStable ? 2.6 : 2.3}
-                        fill={result.isStable ? '#2563eb' : '#d97706'}
-                      />
-                    );
-                  })}
+                        <path
+                          d={sideChart.fdPath}
+                          fill="none"
+                          stroke={result.isStable ? '#2563eb' : '#d97706'}
+                          strokeWidth={1.8}
+                        />
 
-                  <line
-                    x1={chart.xPx(probeX)}
-                    x2={chart.xPx(probeX)}
-                    y1={chart.padT}
-                    y2={chart.height - chart.padB}
-                    stroke="#64748b"
-                    strokeWidth={1}
-                    strokeDasharray="3 3"
-                  />
+                        {result.x.map((xi, i) => {
+                          if (result.isStable && i % 2 !== 0 && i !== result.x.length - 1) return null;
+                          return (
+                            <circle
+                              key={i}
+                              cx={sideChart.xPx(xi)}
+                              cy={sideChart.yPx(result.uFd[i])}
+                              r={result.isStable ? 2.4 : 2.1}
+                              fill={result.isStable ? '#2563eb' : '#d97706'}
+                            />
+                          );
+                        })}
 
-                  <text
-                    x={chart.padL + chart.plotW / 2}
-                    y={chart.height - 6}
-                    textAnchor="middle"
-                    fontSize="11"
-                    className="font-mono fill-slate-600"
-                  >
-                    Rod position x (m)
-                  </text>
-                </svg>
-              </div>
+                        <line
+                          x1={sideChart.xPx(probeX)}
+                          x2={sideChart.xPx(probeX)}
+                          y1={sideChart.padT}
+                          y2={sideChart.height - sideChart.padB}
+                          stroke="#64748b"
+                          strokeWidth={1}
+                          strokeDasharray="3 3"
+                        />
+                        <circle
+                          cx={sideChart.xPx(probeX)}
+                          cy={sideChart.yPx(probeFd)}
+                          r={4}
+                          fill={result.isStable ? '#2563eb' : '#d97706'}
+                          className="stroke-white dark:stroke-[#0b1120]"
+                          strokeWidth={1.5}
+                        />
+
+                        <text
+                          x={sideChart.padL + sideChart.plotW / 2}
+                          y={sideChart.height - 6}
+                          textAnchor="middle"
+                          fontSize="10.5"
+                          className="font-mono fill-slate-600"
+                        >
+                          Rod position x (m)
+                        </text>
+                      </svg>
+                    </div>
+
+                    {/* Right Panel: Exact Analytical */}
+                    <div className="border border-slate-200 rounded-md bg-slate-50 p-3">
+                      <div className="flex items-center justify-between gap-2 mb-2 px-1">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                          <span className="w-2.5 h-0.5 bg-slate-900 dark:bg-slate-200 inline-block" aria-hidden="true" />
+                          Exact Analytical
+                        </span>
+                        <span className="text-[11px] font-mono-tabular text-slate-700">
+                          u_exact = {formatVal(probeExact)}
+                        </span>
+                      </div>
+                      <svg
+                        viewBox={`0 0 ${sideChart.width} ${sideChart.height}`}
+                        className="w-full h-auto cursor-crosshair select-none"
+                        onMouseMove={(e) => handleSvgMove(e, sideChart.width, sideChart.padL, sideChart.plotW)}
+                        role="img"
+                        aria-label="Exact analytical temperature profile"
+                      >
+                        {sideChart.yTicks.map((tick, i) => (
+                          <g key={i}>
+                            <line
+                              x1={sideChart.padL}
+                              x2={sideChart.width - sideChart.padR}
+                              y1={sideChart.yPx(tick)}
+                              y2={sideChart.yPx(tick)}
+                              stroke={Math.abs(tick) < 1e-6 ? '#94a3b8' : '#e2e8f0'}
+                              strokeWidth={1}
+                            />
+                            <text
+                              x={sideChart.padL - 7}
+                              y={sideChart.yPx(tick) + 4}
+                              textAnchor="end"
+                              fontSize="10.5"
+                              className="font-mono fill-slate-500"
+                            >
+                              {tick.toFixed(Math.abs(sideChart.yMax) > 3 ? 1 : 2)}
+                            </text>
+                          </g>
+                        ))}
+
+                        {[0, 0.25, 0.5, 0.75, 1.0].map((tick) => (
+                          <text
+                            key={tick}
+                            x={sideChart.xPx(tick)}
+                            y={sideChart.height - sideChart.padB + 16}
+                            textAnchor="middle"
+                            fontSize="10.5"
+                            className="font-mono fill-slate-500"
+                          >
+                            {tick.toFixed(2)}
+                          </text>
+                        ))}
+
+                        <path d={sideChart.exactPath} fill="none" stroke="#0f172a" strokeWidth={2.1} />
+
+                        <line
+                          x1={sideChart.xPx(probeX)}
+                          x2={sideChart.xPx(probeX)}
+                          y1={sideChart.padT}
+                          y2={sideChart.height - sideChart.padB}
+                          stroke="#64748b"
+                          strokeWidth={1}
+                          strokeDasharray="3 3"
+                        />
+                        <circle
+                          cx={sideChart.xPx(probeX)}
+                          cy={sideChart.yPx(probeExact)}
+                          r={4}
+                          className="fill-slate-900 dark:fill-slate-200 stroke-white dark:stroke-[#0b1120]"
+                          strokeWidth={1.5}
+                        />
+
+                        <text
+                          x={sideChart.padL + sideChart.plotW / 2}
+                          y={sideChart.height - 6}
+                          textAnchor="middle"
+                          fontSize="10.5"
+                          className="font-mono fill-slate-600"
+                        >
+                          Rod position x (m)
+                        </text>
+                      </svg>
+                    </div>
+                  </div>
+
+                  {/* Synchronized Pointwise Comparison Readout */}
+                  <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs font-mono-tabular text-slate-600">
+                    <span>
+                      Probe x = <strong className="text-slate-900">{probeX.toFixed(2)} m</strong>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                      <span>
+                        u_FD <strong className="text-slate-900">{formatVal(probeFd)}</strong>
+                      </span>
+                      <span>
+                        u_exact <strong className="text-slate-900">{formatVal(probeExact)}</strong>
+                      </span>
+                      <span>
+                        Δ = u_FD − u_exact{' '}
+                        <strong className={result.isStable ? 'text-slate-900' : 'text-amber-700'}>
+                          {probeDiff >= 0 ? '+' : ''}
+                          {Math.abs(probeDiff) < 0.01 ? probeDiff.toExponential(2) : formatVal(probeDiff)}
+                        </strong>
+                      </span>
+                      <span>
+                        max |Δ|{' '}
+                        <strong className={result.isStable ? 'text-slate-900' : 'text-amber-700'}>
+                          {maxAbsErr < 0.01 ? maxAbsErr.toExponential(2) : formatVal(maxAbsErr)}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-500">
                 <span>Formula: r = α·Δt / Δx² = {result.r.toFixed(4)}</span>
@@ -453,7 +744,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                       onClick={() =>
                         onAskAi(
                           'Explain my current finite-difference simulation result, stability, and how to improve accuracy.',
-                          `FD Solver · nx=${nx}, Δx=${result.dx.toFixed(4)} m, α=${alpha}, Δt=${dt} s, t=${tEnd.toFixed(3)} s, r=${result.r.toFixed(4)} (${result.isStable ? 'Stable ≤ 0.5' : 'CFL VIOLATION > 0.5'}), relL2=${result.relL2.toExponential(3)}, max|u_FD|=${result.maxAbsU.toFixed(4)} (exact ${result.maxAbsExact.toFixed(4)})`,
+                          `FD Solver (${compareMode}) · nx=${nx}, Δx=${result.dx.toFixed(4)} m, α=${alpha}, Δt=${dt} s, t=${tEnd.toFixed(3)} s, r=${result.r.toFixed(4)} (${result.isStable ? 'Stable ≤ 0.5' : 'CFL VIOLATION > 0.5'}), relL2=${result.relL2.toExponential(3)}, max|Δ|=${maxAbsErr.toExponential(3)}, max|u_FD|=${result.maxAbsU.toFixed(4)} (exact ${result.maxAbsExact.toFixed(4)})`,
                         )
                       }
                       className="font-sans font-medium text-blue-600 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
