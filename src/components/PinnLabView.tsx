@@ -244,7 +244,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
       </div>
 
       {subTab === 'original' && (
-        <div className="bg-white border border-slate-200 p-6">
+        <div className="bg-white border border-slate-200 rounded-lg panel-surface p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
             <h2 className="text-sm font-semibold text-slate-900">
               PyTorch CUDA / Matplotlib Output (day7_ablations.png)
@@ -254,7 +254,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
           <img
             src="/figures/day7_ablations.png"
             alt="Original Day 7 ablation comparison bar chart and t = 1.0s curve predictions"
-            className="w-full h-auto border border-slate-200"
+            className="w-full h-auto rounded-md border border-slate-200"
             referrerPolicy="no-referrer"
           />
           <p className="text-xs text-slate-600 mt-4 leading-relaxed">
@@ -265,9 +265,9 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
       )}
 
       {subTab === 'trainer' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Controls */}
-          <aside className="lg:col-span-4 bg-white border border-slate-200 p-5 space-y-5">
+          <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-5">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Browser-Side PINN Trainer</h2>
               <p className="text-xs text-slate-500 mt-1">
@@ -282,7 +282,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
                   <button
                     onClick={() => setActivation('tanh')}
                     disabled={isTraining}
-                    className={`px-3 py-2 text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                    className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors cursor-pointer disabled:opacity-60 ${
                       activation === 'tanh'
                         ? 'border-blue-600 bg-blue-50 text-blue-800'
                         : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -293,7 +293,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
                   <button
                     onClick={() => setActivation('relu')}
                     disabled={isTraining}
-                    className={`px-3 py-2 text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                    className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors cursor-pointer disabled:opacity-60 ${
                       activation === 'relu'
                         ? 'border-amber-600 bg-amber-50 text-amber-900'
                         : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -310,7 +310,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
                   <button
                     onClick={() => setWPde(1.0)}
                     disabled={isTraining}
-                    className={`px-3 py-2 text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                    className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors cursor-pointer disabled:opacity-60 ${
                       wPde > 0
                         ? 'border-blue-600 bg-blue-50 text-blue-800'
                         : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -321,7 +321,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
                   <button
                     onClick={() => setWPde(0.0)}
                     disabled={isTraining}
-                    className={`px-3 py-2 text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                    className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors cursor-pointer disabled:opacity-60 ${
                       wPde === 0
                         ? 'border-amber-600 bg-amber-50 text-amber-900'
                         : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -377,7 +377,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
               {!isTraining ? (
                 <button
                   onClick={() => startTraining()}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5" />
                   Train PINN
@@ -385,7 +385,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
               ) : (
                 <button
                   onClick={stopTraining}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-white bg-slate-800 hover:bg-slate-900 transition-colors cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-xs font-medium text-white bg-slate-800 hover:bg-slate-900 transition-colors cursor-pointer"
                 >
                   <Square className="w-3.5 h-3.5" />
                   Stop
@@ -397,7 +397,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
                   setLossHistory([]);
                   setSnapshot(null);
                 }}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
                 aria-label="Clear training run"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -410,19 +410,19 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
               <div className="flex flex-col gap-1.5">
                 <button
                   onClick={() => startTraining({ activation: 'tanh', wPde: 1.0, nCol: 250, epochs: 600 })}
-                  className="text-left px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 border border-slate-200 cursor-pointer"
+                  className="text-left px-2.5 py-1.5 rounded-md text-xs text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
                 >
                   Run Baseline (tanh, w_pde = 1.0)
                 </button>
                 <button
                   onClick={() => startTraining({ activation: 'tanh', wPde: 0.0, nCol: 250, epochs: 600 })}
-                  className="text-left px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 border border-slate-200 cursor-pointer"
+                  className="text-left px-2.5 py-1.5 rounded-md text-xs text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
                 >
                   Run No-PDE Failure (w_pde = 0.0)
                 </button>
                 <button
                   onClick={() => startTraining({ activation: 'relu', wPde: 1.0, nCol: 250, epochs: 600 })}
-                  className="text-left px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 border border-slate-200 cursor-pointer"
+                  className="text-left px-2.5 py-1.5 rounded-md text-xs text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
                 >
                   Run ReLU Failure (d²T/dx² = 0)
                 </button>
@@ -438,7 +438,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
                       : 'Explain what will happen if I train the 1D heat PINN with my current settings (activation, PDE weight, and collocation count).';
                     onAskAi(prompt, ctx);
                   }}
-                  className="mt-3 w-full px-3 py-2 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
+                  className="mt-3 w-full px-3 py-2 rounded-md text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
                 >
                   Explain Run with AI
                 </button>
@@ -449,15 +449,15 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
           {/* Live Results */}
           <section className="lg:col-span-8 space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-white border border-slate-200 p-4">
-                <div className="text-[11px] text-slate-500">Epoch</div>
+              <div className="bg-white border border-slate-200 rounded-lg panel-surface p-4">
+                <div className="text-[11px] font-medium text-slate-500">Epoch</div>
                 <div className="font-mono-tabular text-xl font-semibold text-slate-900 mt-1">
                   {snapshot ? snapshot.epoch : 0}
                   <span className="text-xs font-normal text-slate-400"> / {targetEpochs}</span>
                 </div>
               </div>
-              <div className="bg-white border border-slate-200 p-4">
-                <div className="text-[11px] text-slate-500">Full-Domain Rel L₂</div>
+              <div className="bg-white border border-slate-200 rounded-lg panel-surface p-4">
+                <div className="text-[11px] font-medium text-slate-500">Full-Domain Rel L₂</div>
                 <div
                   className={`font-mono-tabular text-xl font-semibold mt-1 ${
                     snapshot
@@ -470,14 +470,14 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
                   {snapshot ? snapshot.relL2.toFixed(4) : '—'}
                 </div>
               </div>
-              <div className="bg-white border border-slate-200 p-4">
-                <div className="text-[11px] text-slate-500">Total Loss</div>
+              <div className="bg-white border border-slate-200 rounded-lg panel-surface p-4">
+                <div className="text-[11px] font-medium text-slate-500">Total Loss</div>
                 <div className="font-mono-tabular text-xl font-semibold text-slate-900 mt-1">
                   {snapshot ? snapshot.loss.total.toExponential(2) : '—'}
                 </div>
               </div>
-              <div className="bg-white border border-slate-200 p-4">
-                <div className="text-[11px] text-slate-500">Mean |PDE Residual|</div>
+              <div className="bg-white border border-slate-200 rounded-lg panel-surface p-4">
+                <div className="text-[11px] font-medium text-slate-500">Mean |PDE Residual|</div>
                 <div className="font-mono-tabular text-xl font-semibold text-slate-900 mt-1">
                   {snapshot ? snapshot.meanAbsResidual.toFixed(4) : '—'}
                 </div>
@@ -485,7 +485,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-white border border-slate-200 p-5">
+              <div className="bg-white border border-slate-200 rounded-lg panel-surface p-5">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-semibold text-slate-900">Loss Convergence (log₁₀ scale)</h3>
                   <div className="flex items-center gap-2 text-[10px] font-mono text-slate-500">
@@ -524,7 +524,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
                 )}
               </div>
 
-              <div className="bg-white border border-slate-200 p-5">
+              <div className="bg-white border border-slate-200 rounded-lg panel-surface p-5">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-semibold text-slate-900">Prediction at t = 1.0 s</h3>
                   <div className="flex items-center gap-3 text-[10px] font-mono text-slate-500">
@@ -572,14 +572,14 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
       {subTab === 'ablations' && (
         <div className="space-y-6">
           {/* Day 7 Horizontal Bar Chart */}
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-7 bg-white border border-slate-200 p-6">
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg panel-surface p-6">
               <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
                 <h2 className="text-base font-semibold text-slate-900">Day 7 Ablation Error Comparison (RTX 2050)</h2>
                 <span className="text-xs font-mono text-slate-500">Gate A Target: {REPO_META.gateTarget}</span>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {DAY7_ABLATIONS.map((exp) => {
                   const pct = Math.max(1.2, (exp.relL2 / maxBarErr) * 100);
                   const active = exp.id === selectedAblationId;
@@ -587,7 +587,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
                     <button
                       key={exp.id}
                       onClick={() => setSelectedAblationId(exp.id)}
-                      className={`w-full text-left p-2.5 border transition-colors cursor-pointer ${
+                      className={`w-full text-left p-2.5 rounded-md border transition-colors cursor-pointer ${
                         active ? 'border-blue-600 bg-blue-50/40' : 'border-slate-100 hover:border-slate-300'
                       }`}
                     >
@@ -601,9 +601,9 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
                           {exp.relL2.toFixed(6)}
                         </span>
                       </div>
-                      <div className="w-full h-3 bg-slate-100 relative overflow-hidden">
+                      <div className="w-full h-2.5 rounded-sm bg-slate-100 relative overflow-hidden">
                         <div
-                          className={`h-full ${exp.passedGateA ? 'bg-emerald-600' : 'bg-amber-600'}`}
+                          className={`h-full rounded-sm ${exp.passedGateA ? 'bg-emerald-600' : 'bg-amber-600'}`}
                           style={{ width: `${pct}%` }}
                         />
                         <div
@@ -618,7 +618,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-white border border-slate-200 p-6">
+            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg panel-surface p-6">
               <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
                 <h3 className="text-sm font-semibold text-slate-900">Selected Experiment Analysis</h3>
                 <span
@@ -626,7 +626,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
                     selectedAblation.passedGateA ? 'text-emerald-700' : 'text-amber-700'
                   }`}
                 >
-                  {selectedAblation.passedGateA ? '● Pass' : '✖ Fail'}
+                  {selectedAblation.passedGateA ? 'Pass' : 'Fail'}
                 </span>
               </div>
               <p className="text-base font-semibold text-slate-900 mb-3">{selectedAblation.name}</p>
@@ -661,8 +661,8 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
           </section>
 
           {/* Day 6 Exact Logged Convergence */}
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-7 bg-white border border-slate-200 p-6">
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg panel-surface p-6">
               <div className="flex items-baseline justify-between pb-3 mb-4 border-b border-slate-100">
                 <h2 className="text-base font-semibold text-slate-900">Day 6 Training History (pinn_1d.ipynb)</h2>
                 <span className="text-xs font-mono text-slate-500">CUDA · 3,000 Adam Epochs</span>
@@ -695,7 +695,7 @@ export const PinnLabView: React.FC<PinnLabViewProps> = ({ onAskAi }) => {
               </svg>
             </div>
 
-            <div className="lg:col-span-5 bg-white border border-slate-200 p-6 overflow-x-auto">
+            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg panel-surface p-6 overflow-x-auto">
               <h3 className="text-sm font-semibold text-slate-900 pb-3 mb-3 border-b border-slate-100">
                 Exact Recorded Epoch Losses
               </h3>

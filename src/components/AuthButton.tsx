@@ -46,7 +46,7 @@ export const AuthButton: React.FC<AuthButtonProps> = ({ user }) => {
           onClick={handleSignOut}
           disabled={busy}
           title={`Signed in as ${user.email ?? label} — click to sign out`}
-          className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-md text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Sign out</span>
@@ -60,13 +60,13 @@ export const AuthButton: React.FC<AuthButtonProps> = ({ user }) => {
       <button
         onClick={handleSignIn}
         disabled={busy}
-        className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+        className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-md text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
       >
         <LogIn className="w-3.5 h-3.5" />
         <span className="hidden sm:inline">{busy ? 'Signing in…' : 'Sign in'}</span>
       </button>
       {error && (
-        <div className="absolute right-0 top-full mt-1 w-56 bg-white border border-red-200 text-red-700 p-2 text-[11px] z-30 shadow-sm">
+        <div className="absolute right-0 top-full mt-1 w-56 rounded-md bg-white border border-red-200 text-red-700 p-2 text-[11px] z-30 shadow-sm">
           {error}
         </div>
       )}

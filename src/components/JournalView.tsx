@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 import { JOURNAL_ENTRIES, REPO_META, WEEK1_WRITEUP } from '../data/repoData';
 
 export const JournalView: React.FC = () => {
@@ -17,7 +18,7 @@ export const JournalView: React.FC = () => {
   }, [query]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
           <p className="text-xs font-mono text-slate-500">
@@ -27,25 +28,28 @@ export const JournalView: React.FC = () => {
             Week 1 Engineering Journal &amp; Environment Record
           </h1>
         </div>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter days, files, metrics..."
-          aria-label="Filter journal entries"
-          className="px-3 py-2 text-xs bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 w-64"
-        />
+        <div className="relative w-full sm:w-64">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter days, files, metrics..."
+            aria-label="Filter journal entries"
+            className="w-full pl-8 pr-3 py-2 text-xs rounded-md bg-white border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
+          />
+        </div>
       </div>
 
       {/* Timeline */}
-      <section className="space-y-4">
+      <section className="space-y-3.5">
         {filtered.length === 0 ? (
-          <div className="bg-white border border-slate-200 p-8 text-center text-sm text-slate-500">
+          <div className="bg-white border border-slate-200 rounded-lg panel-surface p-8 text-center text-sm text-slate-500">
             No journal entries match “{query}”.
           </div>
         ) : (
           filtered.map((entry) => (
-            <article key={entry.day} className="bg-white border border-slate-200 p-6">
+            <article key={entry.day} className="bg-white border border-slate-200 rounded-lg panel-surface p-6">
               <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
                 <div>
                   <span className="text-xs font-mono text-slate-500">
@@ -53,7 +57,7 @@ export const JournalView: React.FC = () => {
                   </span>
                   <h2 className="text-base font-semibold text-slate-900 mt-0.5">{entry.title}</h2>
                 </div>
-                <span className="text-xs font-mono text-blue-700">{entry.keyMetric}</span>
+                <span className="text-xs font-mono font-medium text-blue-700">{entry.keyMetric}</span>
               </div>
               <p className="text-sm text-slate-600 leading-relaxed max-w-4xl">{entry.summary}</p>
               <p className="text-xs font-mono text-slate-500 mt-3">
@@ -65,15 +69,15 @@ export const JournalView: React.FC = () => {
       </section>
 
       {/* Write-up & Migration Summary */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 bg-white border border-slate-200 p-6">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg panel-surface p-6">
           <h2 className="text-base font-semibold text-slate-900 pb-3 mb-3 border-b border-slate-100">
             Week 1 Summary Write-Up (week1_summary.md)
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">{WEEK1_WRITEUP}</p>
         </div>
 
-        <div className="lg:col-span-5 bg-white border border-slate-200 p-6">
+        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg panel-surface p-6">
           <h2 className="text-base font-semibold text-slate-900 pb-3 mb-3 border-b border-slate-100">
             Environment &amp; Browser Migration Scope
           </h2>

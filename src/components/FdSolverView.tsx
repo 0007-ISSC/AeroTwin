@@ -133,7 +133,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
       </div>
 
       {viewMode === 'original' ? (
-        <div className="bg-white border border-slate-200 p-6">
+        <div className="bg-white border border-slate-200 rounded-lg panel-surface p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
             <h2 className="text-sm font-semibold text-slate-900">
               Matplotlib Output from Imported Repo (day5_fd_stability.png)
@@ -143,7 +143,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
           <img
             src="/figures/day5_fd_stability.png"
             alt="Original Day 5 Matplotlib comparison of stable FD (r = 0.25) versus unstable CFL violation (r = 0.65)"
-            className="w-full h-auto border border-slate-200"
+            className="w-full h-auto rounded-md border border-slate-200"
             referrerPolicy="no-referrer"
           />
           <p className="text-xs text-slate-600 mt-4 leading-relaxed">
@@ -153,15 +153,15 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Control Rail */}
-          <aside className="lg:col-span-4 bg-white border border-slate-200 p-5 space-y-5">
+          <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-5">
             <div>
               <span className="text-xs font-medium text-slate-500 block mb-2">Repository Presets</span>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => applyPreset('stable')}
-                  className={`px-3 py-2 text-xs font-medium border transition-colors cursor-pointer ${
+                  className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                     result.isStable && Math.abs(result.r - 0.25) < 0.01
                       ? 'border-blue-600 bg-blue-50 text-blue-800'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -171,7 +171,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                 </button>
                 <button
                   onClick={() => applyPreset('unstable')}
-                  className={`px-3 py-2 text-xs font-medium border transition-colors cursor-pointer ${
+                  className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                     !result.isStable && Math.abs(result.r - 0.65) < 0.01
                       ? 'border-amber-600 bg-amber-50 text-amber-900'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -274,14 +274,14 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                   if (!playing && tEnd >= (result.isStable ? 2.5 : 0.6)) setTEnd(0);
                   setPlaying((p) => !p);
                 }}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer"
               >
                 {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                 {playing ? 'Pause' : 'Play Time'}
               </button>
               <button
                 onClick={() => applyPreset('stable')}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
                 aria-label="Reset FD solver defaults"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -294,8 +294,8 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
           <section className="lg:col-span-8 space-y-4">
             {/* Telemetry Readout Strip */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-white border border-slate-200 p-4">
-                <div className="text-[11px] text-slate-500">Diffusion Number r</div>
+              <div className="bg-white border border-slate-200 rounded-lg panel-surface p-4">
+                <div className="text-[11px] font-medium text-slate-500">Diffusion Number r</div>
                 <div
                   className={`font-mono-tabular text-xl font-semibold mt-1 ${
                     result.isStable ? 'text-slate-900' : 'text-amber-700'
@@ -304,20 +304,20 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                   {result.r.toFixed(3)}
                 </div>
                 <div className={`text-[11px] font-mono mt-1 ${result.isStable ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  {result.isStable ? '● Nominal (≤ 0.5)' : '▲ CFL Violation'}
+                  {result.isStable ? 'Nominal (≤ 0.50)' : 'CFL Violation'}
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 p-4">
-                <div className="text-[11px] text-slate-500">Relative L₂ Error</div>
+              <div className="bg-white border border-slate-200 rounded-lg panel-surface p-4">
+                <div className="text-[11px] font-medium text-slate-500">Relative L₂ Error</div>
                 <div className="font-mono-tabular text-xl font-semibold text-slate-900 mt-1">
                   {result.relL2 < 10 ? result.relL2.toFixed(6) : result.relL2.toExponential(2)}
                 </div>
                 <div className="text-[11px] font-mono text-slate-500 mt-1">vs exact u(x, t)</div>
               </div>
 
-              <div className="bg-white border border-slate-200 p-4">
-                <div className="text-[11px] text-slate-500">Max |u_FD|</div>
+              <div className="bg-white border border-slate-200 rounded-lg panel-surface p-4">
+                <div className="text-[11px] font-medium text-slate-500">Max |u_FD|</div>
                 <div className="font-mono-tabular text-xl font-semibold text-slate-900 mt-1">
                   {result.maxAbsU < 100 ? result.maxAbsU.toFixed(4) : result.maxAbsU.toExponential(2)}
                 </div>
@@ -326,8 +326,8 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 p-4">
-                <div className="text-[11px] text-slate-500">Probe x = {probeX.toFixed(2)} m</div>
+              <div className="bg-white border border-slate-200 rounded-lg panel-surface p-4">
+                <div className="text-[11px] font-medium text-slate-500">Probe x = {probeX.toFixed(2)} m</div>
                 <div className="font-mono-tabular text-xl font-semibold text-slate-900 mt-1">
                   {Math.abs(probeFd) < 100 ? probeFd.toFixed(4) : probeFd.toExponential(1)}
                 </div>
@@ -338,7 +338,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
             </div>
 
             {/* Chart */}
-            <div className="bg-white border border-slate-200 p-6">
+            <div className="bg-white border border-slate-200 rounded-lg panel-surface p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
                 <span className="text-sm font-semibold text-slate-900">
                   Temperature Profile u(x, t = {tEnd.toFixed(3)} s)

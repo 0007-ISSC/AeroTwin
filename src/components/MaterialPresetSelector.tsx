@@ -29,7 +29,7 @@ export const MaterialPresetSelector: React.FC<MaterialPresetSelectorProps> = ({
               type="button"
               onClick={() => onSelect(preset.alpha)}
               title={`${preset.name} (${preset.realAlphaLabel}) — ${preset.note}`}
-              className={`px-2.5 py-1.5 text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                 isActive
                   ? 'border-blue-600 bg-blue-50 text-blue-800'
                   : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'

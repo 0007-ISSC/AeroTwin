@@ -245,9 +245,9 @@ export const LiveAudioPanel: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 p-5 space-y-4">
+      <div className="bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex gap-1 border border-slate-200 bg-slate-50 p-1">
+          <div className="flex gap-1 rounded-md border border-slate-200 bg-slate-50 p-1">
             {(
               [
                 ['voice', 'Live Voice'],
@@ -261,8 +261,8 @@ export const LiveAudioPanel: React.FC = () => {
                   stopSession();
                   setMode(key);
                 }}
-                className={`px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                  mode === key ? 'bg-white text-slate-900 border border-slate-200' : 'text-slate-600 hover:text-slate-900'
+                className={`px-3 py-1.5 rounded text-xs font-medium cursor-pointer transition-colors ${
+                  mode === key ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {label}
@@ -331,7 +331,7 @@ export const LiveAudioPanel: React.FC = () => {
             {!connected && !connecting ? (
               <button
                 onClick={() => void startSession()}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer"
               >
                 <Mic className="w-3.5 h-3.5" />
                 Start Microphone
@@ -339,7 +339,7 @@ export const LiveAudioPanel: React.FC = () => {
             ) : (
               <button
                 onClick={stopSession}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-red-600 hover:bg-red-700 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-medium text-white bg-red-600 hover:bg-red-700 cursor-pointer"
               >
                 {connecting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Square className="w-3.5 h-3.5" />}
                 {connecting ? 'Connecting…' : 'Stop Session'}
@@ -349,10 +349,10 @@ export const LiveAudioPanel: React.FC = () => {
         </div>
 
         {error && (
-          <div className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2">{error}</div>
+          <div className="text-xs rounded-md text-red-700 bg-red-50 border border-red-200 px-3 py-2">{error}</div>
         )}
 
-        <div className="border border-slate-200 bg-slate-50 min-h-[180px] max-h-[300px] overflow-y-auto p-3 space-y-2">
+        <div className="rounded-lg border border-slate-200 bg-slate-50 min-h-[180px] max-h-[300px] overflow-y-auto p-3 space-y-2">
           {lines.length === 0 && !interim && (
             <p className="text-xs text-slate-500">
               Start the microphone to stream 16 kHz PCM audio directly through the Gemini Live API bridge.
@@ -374,15 +374,15 @@ export const LiveAudioPanel: React.FC = () => {
       </div>
 
       {/* Audio File Transcription */}
-      <div className="bg-white border border-slate-200 p-5 space-y-3">
-        <div className="flex items-center justify-between">
+      <div className="bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-3">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">Transcribe Audio File</h3>
             <p className="text-xs text-slate-600 mt-0.5">
               Upload `.mp3`, `.wav`, `.webm`, `.m4a`, or `.ogg` (max 20 MB) for <span className="font-mono">gemini-3.5-transcribe</span>.
             </p>
           </div>
-          <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 border border-slate-200 bg-slate-50 hover:bg-white cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium text-slate-800 border border-slate-200 bg-slate-50 hover:bg-white cursor-pointer shrink-0">
             {fileBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
             {fileBusy ? 'Transcribing…' : 'Upload audio'}
             <input
@@ -394,10 +394,10 @@ export const LiveAudioPanel: React.FC = () => {
           </label>
         </div>
         {fileError && (
-          <div className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2">{fileError}</div>
+          <div className="text-xs rounded-md text-red-700 bg-red-50 border border-red-200 px-3 py-2">{fileError}</div>
         )}
         {fileResult && (
-          <div className="p-3 bg-slate-50 border border-slate-200 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
+          <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
             {fileResult}
           </div>
         )}

@@ -227,7 +227,7 @@ export const MapsView: React.FC = () => {
         </div>
         <button
           onClick={handleUseLocation}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 cursor-pointer"
         >
           <Navigation className="w-3.5 h-3.5" />
           Use my location
@@ -235,7 +235,7 @@ export const MapsView: React.FC = () => {
       </div>
 
       {/* Places Search Bar */}
-      <div className="bg-white border border-slate-200 p-4 space-y-3">
+      <div className="bg-white border border-slate-200 rounded-lg panel-surface p-4 space-y-3">
         <form onSubmit={handleSearchSubmit} className="flex flex-wrap gap-2">
           <div className="relative flex-1 min-w-[240px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -244,13 +244,13 @@ export const MapsView: React.FC = () => {
               value={inputQuery}
               onChange={(e) => setInputQuery(e.target.value)}
               placeholder="Search research labs, wind tunnels, universities..."
-              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
+              className="w-full pl-9 pr-3 py-2 rounded-md text-sm border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
             />
           </div>
           <button
             type="submit"
             disabled={loadingPlaces || !apiKey}
-            className="px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-md text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
           >
             {loadingPlaces ? 'Searching…' : 'Search map'}
           </button>
@@ -260,7 +260,7 @@ export const MapsView: React.FC = () => {
             <button
               key={q}
               onClick={() => handleQuickQuery(q)}
-              className={`px-2.5 py-1 text-xs border transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-xs border transition-colors cursor-pointer ${
                 submittedQuery === q
                   ? 'border-blue-600 bg-blue-50 text-blue-800 font-medium'
                   : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
@@ -272,9 +272,9 @@ export const MapsView: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Map viewport */}
-        <div className="lg:col-span-8 bg-white border border-slate-200 overflow-hidden">
+        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-lg panel-surface overflow-hidden">
           {!apiKey ? (
             <div className="h-[460px] flex flex-col items-center justify-center p-8 text-center bg-slate-50">
               <MapPin className="w-8 h-8 text-slate-400 mb-3" />
@@ -354,7 +354,7 @@ export const MapsView: React.FC = () => {
         </div>
 
         {/* Results sidebar */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 flex flex-col max-h-[462px]">
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-lg panel-surface overflow-hidden flex flex-col max-h-[462px]">
           <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
               Map Results ({places.length})
@@ -410,7 +410,7 @@ export const MapsView: React.FC = () => {
       </div>
 
       {/* Gemini Maps Grounding */}
-      <div className="bg-white border border-slate-200 p-5 space-y-4">
+      <div className="bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-4">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
             Ask Gemini with Google Maps Grounding
@@ -429,12 +429,12 @@ export const MapsView: React.FC = () => {
             type="text"
             value={groundPrompt}
             onChange={(e) => setGroundPrompt(e.target.value)}
-            className="flex-1 min-w-[260px] px-3 py-2 text-sm border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
+            className="flex-1 min-w-[260px] px-3 py-2 rounded-md text-sm border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
           />
           <button
             type="submit"
             disabled={groundLoading}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 cursor-pointer disabled:opacity-50"
           >
             {groundLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             Ask with Maps

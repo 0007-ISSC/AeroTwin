@@ -432,7 +432,7 @@ export const Turbine3DView: React.FC = () => {
       </div>
 
       {/* Isolated WebGL viewport with collapsible solid dock (no backdrop-filter over canvas) */}
-      <div className="relative bg-slate-950 border border-slate-800 h-[560px] overflow-hidden">
+      <div className="relative bg-slate-950 border border-slate-800 rounded-xl h-[560px] overflow-hidden">
         {glError ? (
           <div className="h-full flex items-center justify-center text-sm text-slate-300 p-6">
             {glError}
@@ -442,7 +442,7 @@ export const Turbine3DView: React.FC = () => {
         )}
 
         {/* Part inspector card (opaque surface, no backdrop-filter) */}
-        <div className="absolute top-3 left-3 w-72 bg-slate-900 border border-slate-700 p-3 text-slate-100 pointer-events-auto">
+        <div className="absolute top-3 left-3 w-72 bg-slate-900 border border-slate-700 rounded-lg p-3.5 text-slate-100 pointer-events-auto">
           <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
             Component Inspector
           </p>
@@ -452,7 +452,7 @@ export const Turbine3DView: React.FC = () => {
         </div>
 
         {/* Collapsible bottom dock */}
-        <div className="absolute bottom-3 left-3 right-3 bg-slate-900 border border-slate-700 text-slate-100">
+        <div className="absolute bottom-3 left-3 right-3 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2 border-b border-slate-800">
             <span className="text-[11px] font-mono uppercase tracking-wider text-slate-300">
               Rig Controls · Thermal Flux {(heatFlux * 100).toFixed(0)}%
@@ -466,10 +466,10 @@ export const Turbine3DView: React.FC = () => {
             </button>
           </div>
           {dockOpen && (
-            <div className="px-4 py-3 flex flex-wrap items-center gap-5">
+            <div className="px-4 py-3 flex flex-wrap items-center gap-4">
               <button
                 onClick={() => setSpinning((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600 cursor-pointer"
               >
                 {spinning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                 {spinning ? 'Pause Rotor' : 'Run Rotor'}
@@ -477,7 +477,7 @@ export const Turbine3DView: React.FC = () => {
 
               <button
                 onClick={() => setCutaway((v) => !v)}
-                className={`px-3 py-1.5 text-xs font-medium border cursor-pointer ${
+                className={`px-3 py-1.5 rounded-md text-xs font-medium border cursor-pointer ${
                   cutaway
                     ? 'bg-blue-600 border-blue-500 text-white'
                     : 'bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700'
@@ -504,7 +504,7 @@ export const Turbine3DView: React.FC = () => {
 
               <button
                 onClick={() => resetCamRef.current?.()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reset View

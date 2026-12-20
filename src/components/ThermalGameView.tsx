@@ -502,7 +502,7 @@ export const ThermalGameView: React.FC<{ user: User | null }> = ({ user }) => {
 
   return (
     <div className="space-y-4">
-      <div className="relative w-full h-[580px] border border-slate-800 bg-[#0b1220] overflow-hidden select-none">
+      <div className="relative w-full h-[580px] rounded-xl border border-slate-800 bg-[#0b1220] overflow-hidden select-none">
         <canvas
           ref={canvasRef}
           onPointerMove={handlePointerMove}
@@ -544,7 +544,7 @@ export const ThermalGameView: React.FC<{ user: User | null }> = ({ user }) => {
           <button
             onClick={() => setMuted((m) => !m)}
             aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-            className="p-1.5 bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer"
+            className="p-1.5 rounded-md bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer"
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
@@ -552,7 +552,7 @@ export const ThermalGameView: React.FC<{ user: User | null }> = ({ user }) => {
             <button
               onClick={() => setPhase(phase === 'playing' ? 'paused' : 'playing')}
               aria-label={phase === 'playing' ? 'Pause game' : 'Resume game'}
-              className="p-1.5 bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer"
+              className="p-1.5 rounded-md bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer"
             >
               {phase === 'playing' ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
             </button>
@@ -574,7 +574,7 @@ export const ThermalGameView: React.FC<{ user: User | null }> = ({ user }) => {
             <div className="flex items-center gap-4 mt-6">
               <button
                 onClick={startGame}
-                className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-medium text-slate-950 bg-white hover:bg-slate-100 cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-slate-950 bg-white hover:bg-slate-100 cursor-pointer"
               >
                 <Play className="w-4 h-4" />
                 Start Run
@@ -593,14 +593,14 @@ export const ThermalGameView: React.FC<{ user: User | null }> = ({ user }) => {
             <div className="flex items-center gap-3 mt-5">
               <button
                 onClick={() => setPhase('playing')}
-                className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-slate-950 bg-white hover:bg-slate-100 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-md text-sm font-medium text-slate-950 bg-white hover:bg-slate-100 cursor-pointer"
               >
                 <Play className="w-4 h-4" />
                 Resume
               </button>
               <button
                 onClick={startGame}
-                className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white border border-slate-600 hover:bg-slate-800 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-md text-sm font-medium text-white border border-slate-600 hover:bg-slate-800 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Restart
@@ -633,7 +633,7 @@ export const ThermalGameView: React.FC<{ user: User | null }> = ({ user }) => {
             {saveMessage && <p className="text-xs text-emerald-300 mt-3">{saveMessage}</p>}
             <button
               onClick={startGame}
-              className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 text-sm font-medium text-slate-950 bg-white hover:bg-slate-100 cursor-pointer"
+              className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-slate-950 bg-white hover:bg-slate-100 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               Play Again
@@ -643,7 +643,7 @@ export const ThermalGameView: React.FC<{ user: User | null }> = ({ user }) => {
       </div>
 
       {/* Cloud SQL Leaderboard */}
-      <div className="bg-white border border-slate-200 p-4">
+      <div className="bg-white border border-slate-200 rounded-lg panel-surface p-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
           <div className="flex items-center gap-2">
             <Trophy className="w-4 h-4 text-amber-600" />

@@ -424,21 +424,21 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
 
       {/* CHATBOT & GROUNDING */}
       {tab === 'chat' && (
-        <div className="bg-white border border-slate-200 p-5 space-y-4">
+        <div className="bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-xs text-slate-600 flex items-center gap-2">
               Model
               <select
                 value={chatModel}
                 onChange={(e) => setChatModel(e.target.value as 'gemini-helium' | 'gemini-3.5-flash-lite')}
-                className="border border-slate-200 bg-white px-2 py-1.5 text-xs font-mono text-slate-900"
+                className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900"
               >
                 <option value="gemini-helium">gemini-helium</option>
                 <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
               </select>
             </label>
 
-            <div className="flex border border-slate-200 bg-slate-50 p-0.5">
+            <div className="flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
               {(
                 [
                   ['standard', 'Standard'],
@@ -449,8 +449,8 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
                 <button
                   key={m}
                   onClick={() => setChatMode(m)}
-                  className={`px-2.5 py-1 text-xs font-medium cursor-pointer ${
-                    chatMode === m ? 'bg-white text-slate-900 border border-slate-200' : 'text-slate-600'
+                  className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer transition-colors ${
+                    chatMode === m ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {label}
@@ -471,10 +471,10 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
             value={rolePrompt}
             onChange={(e) => setRolePrompt(e.target.value)}
             placeholder="Optional custom system role (e.g., Act as a senior CFD reviewer focusing on Courant limits)"
-            className="w-full px-3 py-1.5 text-xs border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
+            className="w-full px-3 py-1.5 rounded-md text-xs border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
           />
 
-          <div className="border border-slate-200 bg-slate-50 min-h-[260px] max-h-[420px] overflow-y-auto p-4 space-y-4">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 min-h-[260px] max-h-[420px] overflow-y-auto p-4 space-y-4">
             {messages.length === 0 && (
               <p className="text-xs text-slate-500">
                 Ask anything about AeroTwin Week 1, switch to Google Search for live citations, or Google Maps for verified place links. Signed-in chats sync automatically to Cloud SQL.
@@ -483,7 +483,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
             {messages.map((m, idx) => (
               <div key={idx} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
                 <div
-                  className={`max-w-[85%] p-3 border text-xs ${
+                  className={`max-w-[85%] p-3 rounded-lg border text-xs ${
                     m.role === 'user'
                       ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-white text-slate-800 border-slate-200'
@@ -522,7 +522,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
           </div>
 
           {chatError && (
-            <div className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2">{chatError}</div>
+            <div className="text-xs rounded-md text-red-700 bg-red-50 border border-red-200 px-3 py-2">{chatError}</div>
           )}
 
           <form onSubmit={handleSendChat} className="flex gap-2">
@@ -537,12 +537,12 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
                     ? 'Ask about real places or research facilities…'
                     : 'Ask the AeroTwin Lab assistant…'
               }
-              className="flex-1 px-3 py-2 text-sm border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
+              className="flex-1 px-3 py-2 rounded-md text-sm border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
             />
             <button
               type="submit"
               disabled={chatBusy || !chatInput.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
             >
               {chatBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
               Send
@@ -553,7 +553,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
 
       {/* DECISIONS API */}
       {tab === 'decide' && (
-        <div className="bg-white border border-slate-200 p-5 space-y-4">
+        <div className="bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Calibrated Evaluation (Decisions API)</h2>
@@ -567,14 +567,14 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
             rows={4}
             value={decisionText}
             onChange={(e) => setDecisionText(e.target.value)}
-            className="w-full p-3 text-xs font-mono border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
+            className="w-full p-3 rounded-md text-xs font-mono border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
           />
 
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => void handleEvaluateDecision()}
               disabled={decisionBusy}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
             >
               {decisionBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               Evaluate Run
@@ -585,7 +585,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
                   'Switched PINN activation to ReLU with 100 collocation points and w_pde=0. L2 error climbed to 0.615094.',
                 )
               }
-              className="px-3 py-2 text-xs border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="px-3 py-2 rounded-md text-xs border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               Load failing sample
             </button>
@@ -599,7 +599,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
                     decisionResult,
                   )
                 }
-                className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 text-xs border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" />
                 Save to Cloud
@@ -608,13 +608,13 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
           </div>
 
           {decisionError && (
-            <div className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2">{decisionError}</div>
+            <div className="text-xs rounded-md text-red-700 bg-red-50 border border-red-200 px-3 py-2">{decisionError}</div>
           )}
 
           {decisionResult && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
               {decisionResult.gate_ready?.type === 'noul' && (
-                <div className="border border-slate-200 p-4 space-y-2">
+                <div className="rounded-lg border border-slate-200 p-4 space-y-2">
                   <p className="text-[11px] font-mono uppercase text-slate-500">Gate A Ready (noul)</p>
                   <p className="text-2xl font-mono-tabular font-semibold text-slate-900">
                     {(decisionResult.gate_ready.noul * 100).toFixed(1)}%
@@ -632,7 +632,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
               )}
 
               {decisionResult.primary_category?.type === 'choice' && (
-                <div className="border border-slate-200 p-4 space-y-2">
+                <div className="rounded-lg border border-slate-200 p-4 space-y-2">
                   <p className="text-[11px] font-mono uppercase text-slate-500">Category (choice)</p>
                   <p className="text-lg font-mono font-semibold text-blue-700">
                     {decisionResult.primary_category.choice}
@@ -655,7 +655,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
               )}
 
               {decisionResult.rigor_score?.type === 'score' && (
-                <div className="border border-slate-200 p-4 space-y-2">
+                <div className="rounded-lg border border-slate-200 p-4 space-y-2">
                   <p className="text-[11px] font-mono uppercase text-slate-500">Rigor Rubric (score)</p>
                   <p className="text-2xl font-mono-tabular font-semibold text-slate-900">
                     {decisionResult.rigor_score.score.toFixed(2)}{' '}
@@ -676,7 +676,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
 
       {/* DOC ANALYZER */}
       {tab === 'docs' && (
-        <form onSubmit={handleAnalyzeDoc} className="bg-white border border-slate-200 p-5 space-y-4">
+        <form onSubmit={handleAnalyzeDoc} className="bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Document &amp; File Analysis</h2>
@@ -684,7 +684,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
                 Analyze `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.csv`, `.txt`, `.md`, or images server-side with <span className="font-mono">gemini-helium</span>.
               </p>
             </div>
-            <label className="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium border border-slate-200 bg-slate-50 hover:bg-white cursor-pointer">
+            <label className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-medium border border-slate-200 bg-slate-50 hover:bg-white cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
               {docFile ? docFile.name : 'Select file'}
               <input
@@ -700,14 +700,14 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
             type="text"
             value={docPrompt}
             onChange={(e) => setDocPrompt(e.target.value)}
-            className="w-full px-3 py-2 text-xs border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
+            className="w-full px-3 py-2 rounded-md text-xs border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
           />
 
           <div className="flex gap-2">
             <button
               type="submit"
               disabled={!docFile || docBusy}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
             >
               {docBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
               Analyze File
@@ -718,7 +718,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
                 onClick={() =>
                   void saveRunToCloud('doc', docResult.fileName, docResult.analysis.slice(0, 160), docResult)
                 }
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" />
                 Save Analysis
@@ -727,7 +727,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
           </div>
 
           {docError && (
-            <div className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2">{docError}</div>
+            <div className="text-xs rounded-md text-red-700 bg-red-50 border border-red-200 px-3 py-2">{docError}</div>
           )}
           {docResult && (
             <div className="border-t border-slate-200 pt-4">
@@ -741,7 +741,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
       {/* SEMANTIC SEARCH */}
       {tab === 'search' && (
         <div className="space-y-4">
-          <form onSubmit={handleSemanticSearch} className="bg-white border border-slate-200 p-5 space-y-3">
+          <form onSubmit={handleSemanticSearch} className="bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Smart Semantic Search</h2>
               <p className="text-xs text-slate-600 mt-0.5">
@@ -753,12 +753,12 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="flex-1 px-3 py-2 text-sm border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
+                className="flex-1 px-3 py-2 rounded-md text-sm border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
               />
               <button
                 type="submit"
                 disabled={searchBusy}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
               >
                 {searchBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
                 Rank Matches
@@ -787,7 +787,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
             )}
           </form>
 
-          <form onSubmit={handleAddSearchNote} className="bg-white border border-slate-200 p-5 space-y-3">
+          <form onSubmit={handleAddSearchNote} className="bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
               Add Custom Searchable Note (Cloud SQL)
             </h3>
@@ -797,19 +797,19 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
                 value={noteTitle}
                 onChange={(e) => setNoteTitle(e.target.value)}
                 placeholder="Note title"
-                className="px-3 py-2 text-xs border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
+                className="px-3 py-2 rounded-md text-xs border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
               />
               <input
                 type="text"
                 value={noteBody}
                 onChange={(e) => setNoteBody(e.target.value)}
                 placeholder="Observations, equation notes, or experiment summary"
-                className="md:col-span-2 px-3 py-2 text-xs border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
+                className="md:col-span-2 px-3 py-2 rounded-md text-xs border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600"
               />
             </div>
             <button
               type="submit"
-              className="px-3 py-1.5 text-xs font-medium border border-slate-200 text-slate-800 hover:bg-slate-50 cursor-pointer"
+              className="px-3 py-1.5 rounded-md text-xs font-medium border border-slate-200 text-slate-800 hover:bg-slate-50 cursor-pointer"
             >
               Save Note
             </button>
@@ -822,7 +822,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
 
       {/* CLOUD SQL SAVED RECORDS */}
       {tab === 'cloud' && (
-        <div className="bg-white border border-slate-200 p-5 space-y-3">
+        <div className="bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-3">
           <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
             <Database className="w-4 h-4 text-slate-600" />
             <h2 className="text-sm font-semibold text-slate-900">Saved Lab Records (PostgreSQL)</h2>
@@ -863,7 +863,7 @@ export const AiStudioView: React.FC<{ user: User | null }> = ({ user }) => {
       )}
 
       {/* Honest Paid-Model Gate Notice */}
-      <div className="border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 leading-relaxed">
+      <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 leading-relaxed">
         <span className="font-semibold text-slate-800">Paid-key-only capabilities skipped:</span>{' '}
         Because paid Gemini API key setup was declined, the app does not invoke{' '}
         <span className="font-mono">gemini-nano-banana-3</span> (editable SVG layers),{' '}

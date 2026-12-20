@@ -278,7 +278,7 @@ export const AiTutorDrawer: React.FC<AiTutorDrawerProps> = ({
                   stopStream();
                   setMessages([]);
                 }}
-                className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="p-2 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                 aria-label="Clear conversation"
                 title="Clear conversation"
               >
@@ -287,7 +287,7 @@ export const AiTutorDrawer: React.FC<AiTutorDrawerProps> = ({
             )}
             <button
               onClick={onClose}
-              className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="p-2 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
               aria-label="Close AI Tutor"
             >
               <X className="w-4 h-4" />
@@ -309,7 +309,7 @@ export const AiTutorDrawer: React.FC<AiTutorDrawerProps> = ({
                   <button
                     key={prompt}
                     onClick={() => void sendMessage(prompt)}
-                    className="w-full text-left px-3 py-2.5 text-xs text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2.5 rounded-md text-xs text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
                   >
                     {prompt}
                   </button>
@@ -322,9 +322,9 @@ export const AiTutorDrawer: React.FC<AiTutorDrawerProps> = ({
                 key={msg.id}
                 className={
                   msg.role === 'user'
-                    ? 'bg-slate-100 border border-slate-200 px-3.5 py-2.5 ml-6'
+                    ? 'bg-slate-100 border border-slate-200 rounded-md px-3.5 py-2.5 ml-6'
                     : msg.error
-                      ? 'bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900'
+                      ? 'bg-amber-50 border border-amber-200 rounded-md px-3.5 py-2.5 text-xs text-amber-900'
                       : 'border-b border-slate-100 pb-3.5'
                 }
               >
@@ -367,13 +367,13 @@ export const AiTutorDrawer: React.FC<AiTutorDrawerProps> = ({
               }}
               placeholder="Ask about heat diffusion, CFL, or PINNs..."
               aria-label="Message AI Tutor"
-              className="flex-1 resize-none px-3 py-2 text-xs bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
+              className="flex-1 resize-none px-3 py-2 rounded-md text-xs bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
             />
             {isStreaming ? (
               <button
                 type="button"
                 onClick={stopStream}
-                className="px-3 py-2.5 text-xs font-medium text-white bg-slate-800 hover:bg-slate-900 transition-colors cursor-pointer shrink-0"
+                className="px-3 py-2.5 rounded-md text-xs font-medium text-white bg-slate-800 hover:bg-slate-900 transition-colors cursor-pointer shrink-0"
                 aria-label="Stop generating"
               >
                 <Square className="w-4 h-4" />
@@ -382,7 +382,7 @@ export const AiTutorDrawer: React.FC<AiTutorDrawerProps> = ({
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="px-3 py-2.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0"
+                className="px-3 py-2.5 rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0"
                 aria-label="Send message"
               >
                 <Send className="w-4 h-4" />

@@ -139,14 +139,14 @@ export const PlateAndAutogradView: React.FC = () => {
       </div>
 
       {/* 2D Plate Heatmap Section */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 bg-white border border-slate-200 p-6">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg panel-surface p-6">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-semibold text-slate-900">50 × 50 Plate Field T(x, y, t)</h2>
             <span className="text-xs font-mono text-slate-500">origin = lower</span>
           </div>
 
-          <div className="relative border border-slate-200 aspect-square w-full max-w-[400px] mx-auto overflow-hidden">
+          <div className="relative border border-slate-200 rounded-md aspect-square w-full max-w-[400px] mx-auto overflow-hidden">
             <canvas
               ref={canvasRef}
               width={gridSize}
@@ -161,7 +161,7 @@ export const PlateAndAutogradView: React.FC = () => {
           {/* Colorbar */}
           <div className="mt-4 max-w-[400px] mx-auto">
             <div
-              className="h-2.5 w-full border border-slate-200"
+              className="h-2.5 w-full rounded-sm border border-slate-200"
               style={{
                 background:
                   palette === 'cobalt'
@@ -179,9 +179,9 @@ export const PlateAndAutogradView: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-white border border-slate-200 p-6 space-y-6">
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg panel-surface p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-            <h2 className="text-base font-semibold text-slate-900">01. Plate Controls &amp; Pointwise Probe</h2>
+            <h2 className="text-base font-semibold text-slate-900">Plate Controls &amp; Pointwise Probe</h2>
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md">
               {(['thermal', 'cobalt', 'coolwarm'] as Palette[]).map((p) => (
                 <button
@@ -240,25 +240,25 @@ export const PlateAndAutogradView: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-            <div className="bg-slate-50 border border-slate-200 p-3">
+            <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
               <div className="text-[11px] text-slate-500">Probe x</div>
               <div className="font-mono-tabular text-base font-semibold text-slate-900 mt-0.5">
                 {plateProbe.x.toFixed(3)}
               </div>
             </div>
-            <div className="bg-slate-50 border border-slate-200 p-3">
+            <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
               <div className="text-[11px] text-slate-500">Probe y</div>
               <div className="font-mono-tabular text-base font-semibold text-slate-900 mt-0.5">
                 {plateProbe.y.toFixed(3)}
               </div>
             </div>
-            <div className="bg-slate-50 border border-slate-200 p-3">
+            <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
               <div className="text-[11px] text-slate-500">T(x, y, t)</div>
               <div className="font-mono-tabular text-base font-semibold text-blue-700 mt-0.5">
                 {probeTemp.toFixed(4)}
               </div>
             </div>
-            <div className="bg-slate-50 border border-slate-200 p-3">
+            <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
               <div className="text-[11px] text-slate-500">Center Peak</div>
               <div className="font-mono-tabular text-base font-semibold text-slate-900 mt-0.5">
                 {maxTemp.toFixed(4)}
@@ -275,11 +275,11 @@ export const PlateAndAutogradView: React.FC = () => {
       </section>
 
       {/* Bottom 2-Col: Day 2 Numerical Gradient vs Day 4 Activation Curvature */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-        <div className="bg-white border border-slate-200 p-6 flex flex-col justify-between">
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+        <div className="bg-white border border-slate-200 rounded-lg panel-surface p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-baseline justify-between pb-3 mb-4 border-b border-slate-100">
-              <h2 className="text-base font-semibold text-slate-900">02. Numerical Gradient Error (np.gradient)</h2>
+              <h2 className="text-base font-semibold text-slate-900">Numerical Gradient Error (np.gradient)</h2>
               <span className="text-xs font-mono text-slate-500">d/dx sin(x) vs cos(x)</span>
             </div>
             <div className="mb-4">
@@ -302,19 +302,19 @@ export const PlateAndAutogradView: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-3 gap-3 mb-4">
-              <div className="bg-slate-50 border border-slate-200 p-3">
+              <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
                 <div className="text-[11px] text-slate-500">Max Interior Err</div>
                 <div className="font-mono-tabular text-base font-semibold text-slate-900 mt-0.5">
                   {gradStats.maxInteriorErr.toFixed(6)}
                 </div>
               </div>
-              <div className="bg-slate-50 border border-slate-200 p-3">
+              <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
                 <div className="text-[11px] text-slate-500">Start Err</div>
                 <div className="font-mono-tabular text-base font-semibold text-slate-900 mt-0.5">
                   {gradStats.startErr.toFixed(6)}
                 </div>
               </div>
-              <div className="bg-slate-50 border border-slate-200 p-3">
+              <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
                 <div className="text-[11px] text-slate-500">End Err</div>
                 <div className="font-mono-tabular text-base font-semibold text-slate-900 mt-0.5">
                   {gradStats.endErr.toFixed(6)}
@@ -330,10 +330,10 @@ export const PlateAndAutogradView: React.FC = () => {
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 p-6 flex flex-col justify-between">
+        <div className="bg-white border border-slate-200 rounded-lg panel-surface p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-baseline justify-between pb-3 mb-4 border-b border-slate-100">
-              <h2 className="text-base font-semibold text-slate-900">03. Why ReLU Breaks PINNs (∂²σ/∂x²)</h2>
+              <h2 className="text-base font-semibold text-slate-900">Why ReLU Breaks PINNs (∂²σ/∂x²)</h2>
               <div className="flex items-center gap-3 text-xs font-mono">
                 <span className="text-blue-700">— Tanh″</span>
                 <span className="text-amber-700">- - ReLU″ = 0</span>
