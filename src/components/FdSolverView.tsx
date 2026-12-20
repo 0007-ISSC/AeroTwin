@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Play, Pause, RotateCcw } from 'lucide-react';
-import { solveHeatFd1D } from '../math/heatSolvers';
+import { Play, Pause, RotateCcw, Download, Check } from 'lucide-react';
+import { solveHeatFd1D, generateHeatFdTimeSeriesCsv } from '../math/heatSolvers';
 import { MaterialPresetSelector } from './MaterialPresetSelector';
 
 interface FdSolverViewProps {
@@ -16,8 +16,24 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
   const [viewMode, setViewMode] = useState<'interactive' | 'original'>('interactive');
   const [compareMode, setCompareMode] = useState<'overlay' | 'side-by-side'>('overlay');
   const [probeIdx, setProbeIdx] = useState<number>(25);
+  const [csvExported, setCsvExported] = useState(false);
 
   const result = useMemo(() => solveHeatFd1D(nx, alpha, dt, tEnd), [nx, alpha, dt, tEnd]);
+
+  const handleExportCsv = () => {
+    const csv = generateHeatFdTimeSeriesCsv(nx, alpha, dt, tEnd);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `aerotwin_fd1d_nx${nx}_alpha${alpha.toFixed(3)}_dt${dt.toFixed(4)}_t${tEnd.toFixed(2)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setCsvExported(true);
+    window.setTimeout(() => setCsvExported(false), 1800);
+  };
 
   useEffect(() => {
     if (!playing) return;
@@ -389,34 +405,51 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                   )}
                 </div>
 
-                <div
-                  className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-md border border-slate-200"
-                  role="group"
-                  aria-label="Chart comparison layout"
-                >
+                <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-md border border-slate-200"
+                    role="group"
+                    aria-label="Chart comparison layout"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={compareMode === 'overlay'}
+                      onClick={() => setCompareMode('overlay')}
+                      className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        compareMode === 'overlay'
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Overlay
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={compareMode === 'side-by-side'}
+                      onClick={() => setCompareMode('side-by-side')}
+                      className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        compareMode === 'side-by-side'
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Side-by-Side
+                    </button>
+                  </div>
+
                   <button
                     type="button"
-                    aria-pressed={compareMode === 'overlay'}
-                    onClick={() => setCompareMode('overlay')}
-                    className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      compareMode === 'overlay'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
+                    onClick={handleExportCsv}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      csvExported
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
                     }`}
+                    title="Download explicit FTCS and exact analytical time-series data as CSV"
+                    aria-label="Export FD solver and exact analytical time-series data as CSV"
                   >
-                    Overlay
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={compareMode === 'side-by-side'}
-                    onClick={() => setCompareMode('side-by-side')}
-                    className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      compareMode === 'side-by-side'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Side-by-Side
+                    {csvExported ? <Check className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
+                    {csvExported ? 'Exported' : 'Export CSV'}
                   </button>
                 </div>
               </div>

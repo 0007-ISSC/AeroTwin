@@ -167,6 +167,90 @@ export function solveHeatFd1D(
   };
 }
 
+/**
+ * Generate a tidy CSV string containing explicit FTCS and exact analytical
+ * time-series snapshots across [0, tEnd] for offline post-processing.
+ */
+export function generateHeatFdTimeSeriesCsv(
+  nx = 51,
+  alpha = 0.05,
+  dt = 0.002,
+  tEnd = 2.0,
+  maxSnapshots = 50,
+): string {
+  const safeNx = Math.max(5, Math.min(151, Math.round(nx)));
+  const dx = 1.0 / (safeNx - 1);
+  const r = (alpha * dt) / (dx * dx);
+  const nSteps = Math.max(0, Math.round(tEnd / dt));
+  const isStable = r <= 0.5;
+  const stride = nSteps <= maxSnapshots ? 1 : Math.ceil(nSteps / maxSnapshots);
+
+  const x: number[] = new Array(safeNx);
+  let u: number[] = new Array(safeNx);
+  const uNext: number[] = new Array(safeNx);
+
+  for (let i = 0; i < safeNx; i++) {
+    const xi = i * dx;
+    x[i] = xi;
+    u[i] = Math.sin(Math.PI * xi);
+  }
+  u[0] = 0;
+  u[safeNx - 1] = 0;
+
+  const lines: string[] = [
+    'step,t_s,x_m,u_fd,u_exact,signed_error,abs_error,rel_l2_at_t,r,alpha,dt_s,dx_m,nx,is_stable',
+  ];
+
+  const rStr = r.toFixed(6);
+  const alphaStr = alpha.toFixed(6);
+  const dtStr = dt.toFixed(6);
+  const dxStr = dx.toFixed(6);
+  const stableStr = isStable ? 'true' : 'false';
+
+  const appendSnapshot = (step: number) => {
+    const t = step * dt;
+    const tStr = t.toFixed(6);
+    const uExact = x.map((xi) => exactSolution1D(xi, t, alpha));
+    const relL2 = relativeL2Error(u, uExact);
+    const relL2Str = relL2.toExponential(6);
+
+    for (let i = 0; i < safeNx; i++) {
+      const uf = u[i];
+      const ue = uExact[i];
+      const signedErr = uf - ue;
+      lines.push(
+        `${step},${tStr},${x[i].toFixed(6)},${uf.toExponential(6)},${ue.toExponential(6)},${signedErr.toExponential(6)},${Math.abs(signedErr).toExponential(6)},${relL2Str},${rStr},${alphaStr},${dtStr},${dxStr},${safeNx},${stableStr}`,
+      );
+    }
+  };
+
+  // Always include initial condition (step 0)
+  appendSnapshot(0);
+
+  let overflowed = false;
+  for (let step = 1; step <= nSteps; step++) {
+    uNext[0] = 0;
+    uNext[safeNx - 1] = 0;
+    for (let i = 1; i < safeNx - 1; i++) {
+      const val = u[i] + r * (u[i + 1] - 2.0 * u[i] + u[i - 1]);
+      if (!Number.isFinite(val) || Math.abs(val) > 1e6) {
+        overflowed = true;
+        uNext[i] = Math.sign(val || 1) * 1e6;
+      } else {
+        uNext[i] = val;
+      }
+    }
+    u = uNext.slice();
+
+    if (step % stride === 0 || step === nSteps || overflowed) {
+      appendSnapshot(step);
+    }
+    if (overflowed) break;
+  }
+
+  return lines.join('\n');
+}
+
 /** 2D plate temperature field (Day 2 extension): T(x, y, t) = exp(-2*alpha*pi^2*t) * sin(pi*x) * sin(pi*y) */
 export function exactPlate2D(x: number, y: number, t: number, alpha: number): number {
   return Math.exp(-2 * alpha * Math.PI * Math.PI * t) * Math.sin(Math.PI * x) * Math.sin(Math.PI * y);
