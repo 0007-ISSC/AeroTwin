@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Play, Pause, RotateCcw, Download, Check } from 'lucide-react';
+import { Play, Pause, RotateCcw, Download, Check, ShieldCheck, AlertTriangle, OctagonAlert, SlidersHorizontal } from 'lucide-react';
 import { solveHeatFd1D, generateHeatFdTimeSeriesCsv } from '../math/heatSolvers';
 import { MaterialPresetSelector } from './MaterialPresetSelector';
 
@@ -51,7 +51,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
     return () => window.clearInterval(interval);
   }, [playing, result.isStable]);
 
-  const applyPreset = (preset: 'stable' | 'unstable') => {
+  const applyPreset = (preset: 'stable' | 'marginal' | 'unstable') => {
     setPlaying(false);
     setViewMode('interactive');
     setNx(51);
@@ -59,9 +59,108 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
     if (preset === 'stable') {
       setDt(0.002);
       setTEnd(2.0);
+    } else if (preset === 'marginal') {
+      setDt(0.0038);
+      setTEnd(1.0);
     } else {
       setDt(0.0052);
       setTEnd(0.442);
+    }
+  };
+
+  const cfl = useMemo(() => {
+    const rCrit = 0.5;
+    const dx = result.dx;
+    const r = result.r;
+    const dtMax = (dx * dx) / (2 * alpha);
+    const dtSafe = Math.max(0.0005, Math.floor(0.5 * dtMax * 10000) / 10000);
+    const utilizationPct = (r / rCrit) * 100;
+    const marginPct = ((rCrit - r) / rCrit) * 100;
+    const gNyquist = 1 - 4 * r;
+    const gMaxAbs = Math.max(1, Math.abs(gNyquist));
+    const growthPerStepPct = (gMaxAbs - 1) * 100;
+    // Map r in [0, 0.75] cleanly to gauge percent [0, 100]
+    const gaugeMaxR = 0.75;
+    const markerPct = Math.max(0, Math.min(100, (r / gaugeMaxR) * 100));
+    const sliderCannotStabilize = 0.5 * dtMax < 0.0005;
+
+    type Regime = 'optimal' | 'damped' | 'caution' | 'unstable';
+    let regime: Regime;
+    let label: string;
+    let shortStatus: string;
+    let guidance: string;
+    let badgeText: string;
+
+    if (r <= 0.25) {
+      regime = 'optimal';
+      label = 'Optimal · Non-Oscillatory';
+      shortStatus = 'Optimal (≤ 0.25)';
+      badgeText = `Margin +${marginPct.toFixed(1)}%`;
+      guidance =
+        'All Fourier modes decay monotonically without sign reversal (G_min ≥ 0). Recommended baseline for coursework verification and convergence studies.';
+    } else if (r <= 0.4) {
+      regime = 'damped';
+      label = 'Stable · Damped Oscillatory';
+      shortStatus = 'Nominal (≤ 0.50)';
+      badgeText = `Margin +${marginPct.toFixed(1)}%`;
+      guidance = `Numerically stable (|G| ≤ 1), though high-frequency modes flip sign while decaying (G_Nyquist = ${gNyquist.toFixed(3)}).`;
+    } else if (r <= 0.5) {
+      regime = 'caution';
+      label = 'Caution · Near CFL Limit';
+      shortStatus = 'Near Limit (≤ 0.50)';
+      badgeText = `Margin +${Math.max(0, marginPct).toFixed(1)}%`;
+      guidance =
+        'Operating with minimal headroom below r_crit = 0.50. Refining nx or increasing α will cross into instability; consider stepping down Δt.';
+    } else {
+      regime = 'unstable';
+      label = 'CFL Violation · Diverging';
+      shortStatus = 'CFL Violation';
+      badgeText = `Overshoot +${Math.abs(marginPct).toFixed(1)}%`;
+      guidance = `Exceeds von Neumann limit (|G_Nyquist| = ${gMaxAbs.toFixed(3)} > 1). Grid-scale errors grow ${growthPerStepPct.toFixed(1)}% per step—reduce Δt below ${dtMax.toFixed(4)} s or coarsen nx.`;
+    }
+
+    const isWarning = regime === 'caution';
+    const isDanger = regime === 'unstable';
+    const curveColor = isDanger ? '#dc2626' : isWarning ? '#d97706' : '#2563eb';
+    const swatchClass = isDanger ? 'bg-red-600' : isWarning ? 'bg-amber-600' : 'bg-blue-600';
+    const valueTextClass = isDanger ? 'text-red-600' : isWarning ? 'text-amber-700' : 'text-blue-600';
+    const statusTextClass = isDanger ? 'text-red-600' : isWarning ? 'text-amber-700' : 'text-emerald-700';
+
+    return {
+      rCrit,
+      dtMax,
+      dtSafe,
+      utilizationPct,
+      marginPct,
+      gNyquist,
+      gMaxAbs,
+      growthPerStepPct,
+      markerPct,
+      sliderCannotStabilize,
+      regime,
+      label,
+      shortStatus,
+      guidance,
+      badgeText,
+      isWarning,
+      isDanger,
+      curveColor,
+      swatchClass,
+      valueTextClass,
+      statusTextClass,
+    };
+  }, [result.dx, result.r, alpha]);
+
+  const snapToSafeDt = () => {
+    setPlaying(false);
+    if (cfl.sliderCannotStabilize) {
+      // Lower nx cleanly if dt alone cannot reach r <= 0.25 within slider bounds
+      const maxSafeNx = Math.max(15, Math.floor(1 + 1 / Math.sqrt((alpha * 0.0005) / 0.25)));
+      const oddNx = maxSafeNx % 2 === 0 ? Math.max(15, maxSafeNx - 1) : maxSafeNx;
+      setNx(Math.min(81, oddNx));
+      setDt(0.0005);
+    } else {
+      setDt(Math.min(0.007, cfl.dtSafe));
     }
   };
 
@@ -197,27 +296,37 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
           {/* Left Control Rail */}
           <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-lg panel-surface p-5 space-y-5">
             <div>
-              <span className="text-xs font-medium text-slate-500 block mb-2">Repository Presets</span>
-              <div className="grid grid-cols-2 gap-2">
+              <span className="text-xs font-medium text-slate-500 block mb-2">Stability Regime Presets</span>
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   onClick={() => applyPreset('stable')}
-                  className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
-                    result.isStable && Math.abs(result.r - 0.25) < 0.01
+                  className={`px-2 py-2 text-[11px] font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+                    result.isStable && Math.abs(result.r - 0.25) < 0.015
                       ? 'border-blue-600 bg-blue-50 text-blue-800'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  Stable (r = 0.25)
+                  Safe (0.25)
                 </button>
                 <button
-                  onClick={() => applyPreset('unstable')}
-                  className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
-                    !result.isStable && Math.abs(result.r - 0.65) < 0.01
+                  onClick={() => applyPreset('marginal')}
+                  className={`px-2 py-2 text-[11px] font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+                    result.isStable && result.r > 0.4 && result.r <= 0.5
                       ? 'border-amber-600 bg-amber-50 text-amber-900'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  Blow-Up (r = 0.65)
+                  Edge (0.48)
+                </button>
+                <button
+                  onClick={() => applyPreset('unstable')}
+                  className={`px-2 py-2 text-[11px] font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+                    !result.isStable
+                      ? 'border-red-600 bg-red-50 text-red-700'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  Blow-Up
                 </button>
               </div>
             </div>
@@ -282,6 +391,10 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                   onChange={(e) => setDt(parseFloat(e.target.value))}
                   className="lab-slider"
                 />
+                <div className="flex items-center justify-between text-[11px] font-mono-tabular mt-1">
+                  <span className="text-slate-500">Δt_max = {cfl.dtMax.toFixed(4)} s</span>
+                  <span className={cfl.statusTextClass}>{cfl.utilizationPct.toFixed(0)}% of limit</span>
+                </div>
               </div>
 
               <div>
@@ -338,13 +451,13 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                 <div className="text-[11px] font-medium text-slate-500">Diffusion Number r</div>
                 <div
                   className={`font-mono-tabular text-xl font-semibold mt-1 ${
-                    result.isStable ? 'text-slate-900' : 'text-amber-700'
+                    cfl.isDanger ? 'text-red-600' : cfl.isWarning ? 'text-amber-700' : 'text-slate-900'
                   }`}
                 >
                   {result.r.toFixed(3)}
                 </div>
-                <div className={`text-[11px] font-mono mt-1 ${result.isStable ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  {result.isStable ? 'Nominal (≤ 0.50)' : 'CFL Violation'}
+                <div className={`text-[11px] font-mono mt-1 ${cfl.statusTextClass}`}>
+                  {cfl.shortStatus}
                 </div>
               </div>
 
@@ -377,6 +490,125 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
               </div>
             </div>
 
+            {/* Live CFL Stability Margin & von Neumann Alert Panel */}
+            <div
+              role={cfl.isDanger ? 'alert' : 'status'}
+              aria-live="polite"
+              className={`rounded-lg border p-4 space-y-3 transition-colors ${
+                cfl.isDanger
+                  ? 'bg-red-50 border-red-200'
+                  : cfl.isWarning
+                    ? 'bg-amber-50 border-amber-200'
+                    : 'bg-emerald-50 border-emerald-200'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  {cfl.isDanger ? (
+                    <OctagonAlert className="w-4 h-4 text-red-600 shrink-0" aria-hidden="true" />
+                  ) : cfl.isWarning ? (
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className={`text-xs font-semibold ${cfl.statusTextClass}`}>{cfl.label}</span>
+                  <span
+                    className={`font-mono-tabular text-[11px] font-semibold px-2 py-0.5 rounded bg-white/90 border whitespace-nowrap ${
+                      cfl.isDanger
+                        ? 'border-red-200 text-red-700'
+                        : cfl.isWarning
+                          ? 'border-amber-200 text-amber-800'
+                          : 'border-emerald-200 text-emerald-800'
+                    }`}
+                  >
+                    {cfl.badgeText}
+                  </span>
+                </div>
+
+                {(cfl.isWarning || cfl.isDanger) && (
+                  <button
+                    type="button"
+                    onClick={snapToSafeDt}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                      cfl.isDanger
+                        ? 'bg-white border-red-200 text-red-700 hover:bg-red-50'
+                        : 'bg-white border-amber-200 text-amber-800 hover:bg-amber-50'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3 h-3" aria-hidden="true" />
+                    {cfl.sliderCannotStabilize ? 'Auto-Stabilize Grid & Δt' : `Set Safe Δt (${cfl.dtSafe.toFixed(4)} s)`}
+                  </button>
+                )}
+              </div>
+
+              {/* Calibrated CFL Gauge Track: r in [0, 0.75] */}
+              <div className="space-y-1">
+                <div className="relative h-2.5 w-full rounded-full overflow-hidden flex bg-slate-200/70">
+                  {/* Optimal zone: 0 -> 0.25 (33.33%) */}
+                  <div className="h-full bg-emerald-500/80" style={{ width: '33.33%' }} />
+                  {/* Stable damped zone: 0.25 -> 0.40 (20.0%) */}
+                  <div className="h-full bg-emerald-400/70" style={{ width: '20%' }} />
+                  {/* Marginal caution zone: 0.40 -> 0.50 (13.33%) */}
+                  <div className="h-full bg-amber-400/85" style={{ width: '13.34%' }} />
+                  {/* Unstable violation zone: 0.50 -> 0.75 (33.33%) */}
+                  <div className="h-full bg-red-500/80" style={{ width: '33.33%' }} />
+
+                  {/* Critical boundary marker at r = 0.50 (66.67%) */}
+                  <div
+                    className="absolute top-0 bottom-0 w-0.5 bg-slate-900/75 dark:bg-slate-100/85"
+                    style={{ left: '66.67%' }}
+                    aria-hidden="true"
+                  />
+
+                  {/* Live r indicator marker */}
+                  <div
+                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-950 border-2 border-slate-900 dark:border-slate-100 shadow-sm transition-all duration-150"
+                    style={{ left: `${cfl.markerPct}%` }}
+                    title={`Current r = ${result.r.toFixed(4)}`}
+                  />
+                </div>
+                <div className="relative h-3.5 text-[10px] font-mono-tabular text-slate-600 select-none">
+                  <span className="absolute left-0">0.00</span>
+                  <span className="absolute -translate-x-1/2" style={{ left: '33.33%' }}>
+                    0.25
+                  </span>
+                  <span className="absolute -translate-x-1/2" style={{ left: '53.33%' }}>
+                    0.40
+                  </span>
+                  <span className="absolute -translate-x-1/2 font-semibold text-slate-900" style={{ left: '66.67%' }}>
+                    r_crit = 0.50
+                  </span>
+                  <span className="absolute right-0">0.75+</span>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-700 leading-relaxed">{cfl.guidance}</p>
+
+              {/* Quantitative von Neumann Diagnostics Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2.5 border-t border-slate-200/80 text-[11px] font-mono-tabular">
+                <div>
+                  <div className="text-slate-500 font-sans">Critical Limit Δt_max</div>
+                  <div className="font-semibold text-slate-900 mt-0.5">{cfl.dtMax.toFixed(5)} s</div>
+                </div>
+                <div>
+                  <div className="text-slate-500 font-sans">Limit Utilization</div>
+                  <div className={`font-semibold mt-0.5 ${cfl.statusTextClass}`}>
+                    {cfl.utilizationPct.toFixed(1)}%
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500 font-sans">Nyquist Factor G(π)</div>
+                  <div className={`font-semibold mt-0.5 ${cfl.isDanger ? 'text-red-600' : 'text-slate-900'}`}>
+                    {cfl.gNyquist.toFixed(3)} {cfl.isDanger ? `(|G| > 1)` : `(|G| ≤ 1)`}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500 font-sans">Discretization Order</div>
+                  <div className="font-semibold text-slate-900 mt-0.5">O(Δt, Δx²) · FTCS</div>
+                </div>
+              </div>
+            </div>
+
             {/* Chart */}
             <div className="bg-white border border-slate-200 rounded-lg panel-surface p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100">
@@ -392,7 +624,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <span
-                          className={`w-3 h-0.5 inline-block ${result.isStable ? 'bg-blue-600' : 'bg-amber-600'}`}
+                          className={`w-3 h-0.5 inline-block ${cfl.swatchClass}`}
                           aria-hidden="true"
                         />
                         Explicit FTCS
@@ -502,7 +734,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                     <path
                       d={chart.fdPath}
                       fill="none"
-                      stroke={result.isStable ? '#2563eb' : '#d97706'}
+                      stroke={cfl.curveColor}
                       strokeWidth={1.6}
                     />
 
@@ -514,7 +746,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                           cx={chart.xPx(xi)}
                           cy={chart.yPx(result.uFd[i])}
                           r={result.isStable ? 2.6 : 2.3}
-                          fill={result.isStable ? '#2563eb' : '#d97706'}
+                          fill={cfl.curveColor}
                         />
                       );
                     })}
@@ -548,16 +780,12 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                       <div className="flex items-center justify-between gap-2 mb-2 px-1">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
                           <span
-                            className={`w-2.5 h-0.5 inline-block ${result.isStable ? 'bg-blue-600' : 'bg-amber-600'}`}
+                            className={`w-2.5 h-0.5 inline-block ${cfl.swatchClass}`}
                             aria-hidden="true"
                           />
                           Explicit FTCS
                         </span>
-                        <span
-                          className={`text-[11px] font-mono-tabular ${
-                            result.isStable ? 'text-blue-600' : 'text-amber-700'
-                          }`}
-                        >
+                        <span className={`text-[11px] font-mono-tabular ${cfl.valueTextClass}`}>
                           u_FD = {formatVal(probeFd)}
                         </span>
                       </div>
@@ -606,7 +834,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                         <path
                           d={sideChart.fdPath}
                           fill="none"
-                          stroke={result.isStable ? '#2563eb' : '#d97706'}
+                          stroke={cfl.curveColor}
                           strokeWidth={1.8}
                         />
 
@@ -618,7 +846,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                               cx={sideChart.xPx(xi)}
                               cy={sideChart.yPx(result.uFd[i])}
                               r={result.isStable ? 2.4 : 2.1}
-                              fill={result.isStable ? '#2563eb' : '#d97706'}
+                              fill={cfl.curveColor}
                             />
                           );
                         })}
@@ -636,7 +864,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                           cx={sideChart.xPx(probeX)}
                           cy={sideChart.yPx(probeFd)}
                           r={4}
-                          fill={result.isStable ? '#2563eb' : '#d97706'}
+                          fill={cfl.curveColor}
                           className="stroke-white dark:stroke-[#0b1120]"
                           strokeWidth={1.5}
                         />
@@ -752,14 +980,14 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                       </span>
                       <span>
                         Δ = u_FD − u_exact{' '}
-                        <strong className={result.isStable ? 'text-slate-900' : 'text-amber-700'}>
+                        <strong className={cfl.isDanger ? 'text-red-600' : cfl.isWarning ? 'text-amber-700' : 'text-slate-900'}>
                           {probeDiff >= 0 ? '+' : ''}
                           {Math.abs(probeDiff) < 0.01 ? probeDiff.toExponential(2) : formatVal(probeDiff)}
                         </strong>
                       </span>
                       <span>
                         max |Δ|{' '}
-                        <strong className={result.isStable ? 'text-slate-900' : 'text-amber-700'}>
+                        <strong className={cfl.isDanger ? 'text-red-600' : cfl.isWarning ? 'text-amber-700' : 'text-slate-900'}>
                           {maxAbsErr < 0.01 ? maxAbsErr.toExponential(2) : formatVal(maxAbsErr)}
                         </strong>
                       </span>
@@ -777,7 +1005,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                       onClick={() =>
                         onAskAi(
                           'Explain my current finite-difference simulation result, stability, and how to improve accuracy.',
-                          `FD Solver (${compareMode}) · nx=${nx}, Δx=${result.dx.toFixed(4)} m, α=${alpha}, Δt=${dt} s, t=${tEnd.toFixed(3)} s, r=${result.r.toFixed(4)} (${result.isStable ? 'Stable ≤ 0.5' : 'CFL VIOLATION > 0.5'}), relL2=${result.relL2.toExponential(3)}, max|Δ|=${maxAbsErr.toExponential(3)}, max|u_FD|=${result.maxAbsU.toFixed(4)} (exact ${result.maxAbsExact.toFixed(4)})`,
+                          `FD Solver (${compareMode}) · nx=${nx}, Δx=${result.dx.toFixed(4)} m, α=${alpha}, Δt=${dt} s (Δt_max=${cfl.dtMax.toFixed(5)} s), t=${tEnd.toFixed(3)} s, r=${result.r.toFixed(4)} (${cfl.label}, ${cfl.badgeText}, G(π)=${cfl.gNyquist.toFixed(3)}), relL2=${result.relL2.toExponential(3)}, max|Δ|=${maxAbsErr.toExponential(3)}, max|u_FD|=${result.maxAbsU.toFixed(4)} (exact ${result.maxAbsExact.toFixed(4)})`,
                         )
                       }
                       className="font-sans font-medium text-blue-600 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
