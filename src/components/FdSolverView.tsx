@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Play, Pause, RotateCcw, Download, Check, ShieldCheck, AlertTriangle, OctagonAlert, SlidersHorizontal } from 'lucide-react';
-import { solveHeatFd1D, generateHeatFdTimeSeriesCsv } from '../math/heatSolvers';
+import { solveHeatFd1D, generateHeatFdTimeSeriesCsv, MATERIAL_PRESETS } from '../math/heatSolvers';
 import { MaterialPresetSelector } from './MaterialPresetSelector';
 
 interface FdSolverViewProps {
@@ -8,8 +8,13 @@ interface FdSolverViewProps {
 }
 
 export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
+  const defaultPreset = MATERIAL_PRESETS.find((m) => m.id === 'benchmark') ?? MATERIAL_PRESETS[0];
   const [nx, setNx] = useState(51);
-  const [alpha, setAlpha] = useState(0.05);
+  const [alpha, setAlpha] = useState(defaultPreset.alpha);
+  const [rho, setRho] = useState(defaultPreset.rho);
+  const [rhoInput, setRhoInput] = useState(String(defaultPreset.rho));
+  const [baseK, setBaseK] = useState(defaultPreset.k);
+  const [baseCp, setBaseCp] = useState(defaultPreset.cp);
   const [dt, setDt] = useState(0.002);
   const [tEnd, setTEnd] = useState(2.0);
   const [playing, setPlaying] = useState(false);
@@ -19,6 +24,36 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
   const [csvExported, setCsvExported] = useState(false);
 
   const result = useMemo(() => solveHeatFd1D(nx, alpha, dt, tEnd), [nx, alpha, dt, tEnd]);
+
+  const handleSelectMaterial = (selectedAlpha: number) => {
+    const preset = MATERIAL_PRESETS.find((m) => Math.abs(m.alpha - selectedAlpha) < 0.0006);
+    if (preset) {
+      setBaseK(preset.k);
+      setBaseCp(preset.cp);
+      setRho(preset.rho);
+      setRhoInput(String(preset.rho));
+      setAlpha(preset.alpha);
+    } else {
+      setAlpha(selectedAlpha);
+    }
+  };
+
+  const applyCustomDensity = (newRho: number) => {
+    const clampedRho = Math.max(500, Math.min(20000, Math.round(newRho)));
+    setRho(clampedRho);
+    setRhoInput(String(clampedRho));
+    const computedAlpha = (baseK / (clampedRho * baseCp)) * 1000;
+    const clampedAlpha = Math.max(0.005, Math.min(0.2, Math.round(computedAlpha * 1000) / 1000));
+    setAlpha(clampedAlpha);
+  };
+
+  const matchingPreset = useMemo(
+    () =>
+      MATERIAL_PRESETS.find(
+        (m) => Math.abs(m.alpha - alpha) < 0.0006 && Math.abs(m.rho - rho) < 1,
+      ) ?? null,
+    [alpha, rho],
+  );
 
   const handleExportCsv = () => {
     const csv = generateHeatFdTimeSeriesCsv(nx, alpha, dt, tEnd);
@@ -55,7 +90,11 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
     setPlaying(false);
     setViewMode('interactive');
     setNx(51);
-    setAlpha(0.05);
+    setBaseK(defaultPreset.k);
+    setBaseCp(defaultPreset.cp);
+    setRho(defaultPreset.rho);
+    setRhoInput(String(defaultPreset.rho));
+    setAlpha(defaultPreset.alpha);
     if (preset === 'stable') {
       setDt(0.002);
       setTEnd(2.0);
@@ -353,7 +392,85 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
               </div>
 
               <div className="space-y-3">
-                <MaterialPresetSelector alpha={alpha} onSelect={(a) => setAlpha(a)} />
+                <MaterialPresetSelector
+                  id="fd-material-preset"
+                  variant="dropdown"
+                  alpha={alpha}
+                  onSelect={handleSelectMaterial}
+                />
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <label htmlFor="fd-rho" className="font-medium text-slate-700 whitespace-nowrap">
+                        Density (ρ)
+                      </label>
+                      {!matchingPreset && (
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
+                          Custom Alloy
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <input
+                        id="fd-rho-input"
+                        type="number"
+                        min={500}
+                        max={20000}
+                        step={10}
+                        value={rhoInput}
+                        aria-label="Custom alloy density in kg per cubic meter"
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setRhoInput(raw);
+                          const parsed = parseFloat(raw);
+                          if (Number.isFinite(parsed) && parsed >= 500 && parsed <= 20000) {
+                            const computedAlpha = (baseK / (parsed * baseCp)) * 1000;
+                            setRho(Math.round(parsed));
+                            setAlpha(Math.max(0.005, Math.min(0.2, Math.round(computedAlpha * 1000) / 1000)));
+                          }
+                        }}
+                        onBlur={() => {
+                          const parsed = parseFloat(rhoInput);
+                          if (Number.isFinite(parsed)) {
+                            applyCustomDensity(parsed);
+                          } else {
+                            setRhoInput(String(rho));
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            const parsed = parseFloat(rhoInput);
+                            if (Number.isFinite(parsed)) {
+                              applyCustomDensity(parsed);
+                            } else {
+                              setRhoInput(String(rho));
+                            }
+                          }
+                        }}
+                        className="w-20 px-2 py-0.5 text-right text-xs font-mono-tabular rounded border border-slate-200 bg-slate-50 focus:bg-white text-slate-900 transition-colors"
+                      />
+                      <span className="text-[11px] font-mono text-slate-500">kg/m³</span>
+                    </div>
+                  </div>
+                  <input
+                    id="fd-rho"
+                    type="range"
+                    min={500}
+                    max={20000}
+                    step={50}
+                    value={rho}
+                    onChange={(e) => applyCustomDensity(parseFloat(e.target.value))}
+                    className="lab-slider"
+                  />
+                  <div className="flex items-center justify-between text-[11px] font-mono text-slate-500">
+                    <span>α = k / (ρ·cₚ)</span>
+                    <span className="tabular-nums">
+                      k={baseK} · cₚ={baseCp}
+                    </span>
+                  </div>
+                </div>
+
                 <div>
                   <div className="flex justify-between text-xs mb-1.5">
                     <label htmlFor="fd-alpha" className="font-medium text-slate-700">
@@ -364,8 +481,8 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                   <input
                     id="fd-alpha"
                     type="range"
-                    min={0.01}
-                    max={0.12}
+                    min={0.005}
+                    max={0.2}
                     step={0.001}
                     value={alpha}
                     onChange={(e) => setAlpha(parseFloat(e.target.value))}
@@ -1005,7 +1122,7 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                       onClick={() =>
                         onAskAi(
                           'Explain my current finite-difference simulation result, stability, and how to improve accuracy.',
-                          `FD Solver (${compareMode}) · nx=${nx}, Δx=${result.dx.toFixed(4)} m, α=${alpha}, Δt=${dt} s (Δt_max=${cfl.dtMax.toFixed(5)} s), t=${tEnd.toFixed(3)} s, r=${result.r.toFixed(4)} (${cfl.label}, ${cfl.badgeText}, G(π)=${cfl.gNyquist.toFixed(3)}), relL2=${result.relL2.toExponential(3)}, max|Δ|=${maxAbsErr.toExponential(3)}, max|u_FD|=${result.maxAbsU.toFixed(4)} (exact ${result.maxAbsExact.toFixed(4)})`,
+                          `FD Solver (${compareMode}) · nx=${nx}, Δx=${result.dx.toFixed(4)} m, ρ=${rho} kg/m³ (k=${baseK}, cₚ=${baseCp}), α=${alpha}, Δt=${dt} s (Δt_max=${cfl.dtMax.toFixed(5)} s), t=${tEnd.toFixed(3)} s, r=${result.r.toFixed(4)} (${cfl.label}, ${cfl.badgeText}, G(π)=${cfl.gNyquist.toFixed(3)}), relL2=${result.relL2.toExponential(3)}, max|Δ|=${maxAbsErr.toExponential(3)}, max|u_FD|=${result.maxAbsU.toFixed(4)} (exact ${result.maxAbsExact.toFixed(4)})`,
                         )
                       }
                       className="font-sans font-medium text-blue-600 hover:underline whitespace-nowrap shrink-0 cursor-pointer"

@@ -17,6 +17,12 @@ export interface MaterialPreset {
   name: string;
   /** Scaled workbench diffusivity (matches real mm²/s × 10⁻³ so ratios are exact) */
   alpha: number;
+  /** Standard room-temperature density in kg/m³ */
+  rho: number;
+  /** Thermal conductivity in W/(m·K) */
+  k: number;
+  /** Specific heat capacity in J/(kg·K) */
+  cp: number;
   /** Real room-temperature thermal diffusivity in SI units (m²/s) */
   realAlphaLabel: string;
   note: string;
@@ -27,6 +33,9 @@ export const MATERIAL_PRESETS: MaterialPreset[] = [
     id: 'copper',
     name: 'Copper',
     alpha: 0.111,
+    rho: 8960,
+    k: 383,
+    cp: 385,
     realAlphaLabel: '1.11×10⁻⁴ m²/s',
     note: 'Highest conductivity; fastest decay and tightest CFL step limit.',
   },
@@ -34,6 +43,9 @@ export const MATERIAL_PRESETS: MaterialPreset[] = [
     id: 'aluminum',
     name: 'Aluminum',
     alpha: 0.097,
+    rho: 2700,
+    k: 235,
+    cp: 897,
     realAlphaLabel: '9.70×10⁻⁵ m²/s',
     note: 'Light aerospace alloy with rapid thermal equilibration.',
   },
@@ -41,6 +53,9 @@ export const MATERIAL_PRESETS: MaterialPreset[] = [
     id: 'benchmark',
     name: 'Week 1 Default',
     alpha: 0.05,
+    rho: 5000,
+    k: 100,
+    cp: 400,
     realAlphaLabel: '0.050 (scaled)',
     note: 'Original AeroTwin Week 1 benchmark diffusivity.',
   },
@@ -48,6 +63,9 @@ export const MATERIAL_PRESETS: MaterialPreset[] = [
     id: 'iron',
     name: 'Cast Iron',
     alpha: 0.023,
+    rho: 7200,
+    k: 74.5,
+    cp: 450,
     realAlphaLabel: '2.30×10⁻⁵ m²/s',
     note: 'Moderate thermal diffusion; slower transient cooling.',
   },
@@ -55,6 +73,9 @@ export const MATERIAL_PRESETS: MaterialPreset[] = [
     id: 'steel',
     name: 'Steel',
     alpha: 0.012,
+    rho: 7850,
+    k: 45,
+    cp: 477,
     realAlphaLabel: '1.20×10⁻⁵ m²/s',
     note: 'Low carbon/stainless steel; retains peak heat longest.',
   },
