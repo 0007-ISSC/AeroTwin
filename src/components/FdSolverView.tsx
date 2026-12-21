@@ -1,5 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Play, Pause, RotateCcw, Download, Check, ShieldCheck, AlertTriangle, OctagonAlert, SlidersHorizontal } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  Download,
+  Check,
+  ShieldCheck,
+  AlertTriangle,
+  OctagonAlert,
+  SlidersHorizontal,
+  Info,
+  X,
+} from 'lucide-react';
 import { solveHeatFd1D, generateHeatFdTimeSeriesCsv, MATERIAL_PRESETS } from '../math/heatSolvers';
 import { MaterialPresetSelector } from './MaterialPresetSelector';
 
@@ -22,6 +34,28 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
   const [compareMode, setCompareMode] = useState<'overlay' | 'side-by-side'>('overlay');
   const [probeIdx, setProbeIdx] = useState<number>(25);
   const [csvExported, setCsvExported] = useState(false);
+  const [propsTooltipPinned, setPropsTooltipPinned] = useState(false);
+  const [propsTooltipHovered, setPropsTooltipHovered] = useState(false);
+  const propsTooltipRef = useRef<HTMLDivElement | null>(null);
+  const showPropsTooltip = propsTooltipPinned || propsTooltipHovered;
+
+  useEffect(() => {
+    if (!propsTooltipPinned) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (propsTooltipRef.current && !propsTooltipRef.current.contains(e.target as Node)) {
+        setPropsTooltipPinned(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPropsTooltipPinned(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [propsTooltipPinned]);
 
   const result = useMemo(() => solveHeatFd1D(nx, alpha, dt, tEnd), [nx, alpha, dt, tEnd]);
 
@@ -463,11 +497,155 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                     onChange={(e) => applyCustomDensity(parseFloat(e.target.value))}
                     className="lab-slider"
                   />
-                  <div className="flex items-center justify-between text-[11px] font-mono text-slate-500">
-                    <span>α = k / (ρ·cₚ)</span>
-                    <span className="tabular-nums">
-                      k={baseK} · cₚ={baseCp}
-                    </span>
+                  <div ref={propsTooltipRef} className="relative">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
+                      <span>α = k / (ρ·cₚ)</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="tabular-nums">
+                          k={baseK} · cₚ={baseCp}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Show thermal conductivity and specific heat properties"
+                          aria-expanded={showPropsTooltip}
+                          aria-controls="fd-material-props-card"
+                          onMouseEnter={() => setPropsTooltipHovered(true)}
+                          onMouseLeave={() => setPropsTooltipHovered(false)}
+                          onFocus={() => setPropsTooltipHovered(true)}
+                          onBlur={() => setPropsTooltipHovered(false)}
+                          onClick={() => setPropsTooltipPinned((v) => !v)}
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-sans font-medium transition-colors cursor-pointer ${
+                            showPropsTooltip
+                              ? 'border-blue-600 bg-blue-50 text-blue-700'
+                              : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          }`}
+                        >
+                          <Info className="w-3 h-3" aria-hidden="true" />
+                          <span>Properties</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {showPropsTooltip && (
+                      <div
+                        id="fd-material-props-card"
+                        role="tooltip"
+                        onMouseEnter={() => setPropsTooltipHovered(true)}
+                        onMouseLeave={() => setPropsTooltipHovered(false)}
+                        className="absolute left-0 right-0 top-full pt-2 z-30"
+                      >
+                        <div className="rounded-lg border border-slate-200 bg-white shadow-lg p-3.5 space-y-3 text-left">
+                        <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2">
+                          <div>
+                            <div className="text-xs font-semibold text-slate-900">
+                              {matchingPreset ? matchingPreset.name : 'Custom Alloy'} · Thermal Properties
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                              {matchingPreset
+                                ? matchingPreset.note
+                                : `Modified density (ρ = ${rho} kg/m³) with k = ${baseK} W/(m·K), cₚ = ${baseCp} J/(kg·K)`}
+                            </div>
+                          </div>
+                          {propsTooltipPinned && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPropsTooltipPinned(false);
+                                setPropsTooltipHovered(false);
+                              }}
+                              aria-label="Close material properties card"
+                              className="p-0.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                            >
+                              <X className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Active Material Thermophysical Properties */}
+                        <div className="grid grid-cols-2 gap-2 text-[11px]">
+                          <div className="rounded bg-slate-50 border border-slate-200 p-2">
+                            <div className="text-slate-500">Conductivity (k)</div>
+                            <div className="font-mono-tabular font-semibold text-slate-900 mt-0.5">
+                              {baseK} W/(m·K)
+                            </div>
+                          </div>
+                          <div className="rounded bg-slate-50 border border-slate-200 p-2">
+                            <div className="text-slate-500">Specific Heat (cₚ)</div>
+                            <div className="font-mono-tabular font-semibold text-slate-900 mt-0.5">
+                              {baseCp} J/(kg·K)
+                            </div>
+                          </div>
+                          <div className="rounded bg-slate-50 border border-slate-200 p-2">
+                            <div className="text-slate-500">Density (ρ)</div>
+                            <div className="font-mono-tabular font-semibold text-slate-900 mt-0.5">
+                              {rho.toLocaleString()} kg/m³
+                            </div>
+                          </div>
+                          <div className="rounded bg-slate-50 border border-slate-200 p-2">
+                            <div className="text-slate-500">Heat Cap. (ρ·cₚ)</div>
+                            <div className="font-mono-tabular font-semibold text-slate-900 mt-0.5">
+                              {((rho * baseCp) / 1e6).toFixed(2)} MJ/(m³·K)
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Preset Reference Comparison Table */}
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                            Reference Table (Click to Apply)
+                          </div>
+                          <div className="overflow-x-auto rounded border border-slate-200">
+                            <table className="w-full text-[10.5px] font-mono-tabular border-collapse">
+                              <thead className="bg-slate-50 text-slate-500 font-sans">
+                                <tr>
+                                  <th className="text-left font-medium px-2 py-1">Material</th>
+                                  <th className="text-right font-medium px-1.5 py-1">k</th>
+                                  <th className="text-right font-medium px-1.5 py-1">cₚ</th>
+                                  <th className="text-right font-medium px-2 py-1">ρ</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {MATERIAL_PRESETS.filter((m) => m.id !== 'benchmark').map((m) => {
+                                  const isSelected = matchingPreset?.id === m.id;
+                                  return (
+                                    <tr
+                                      key={m.id}
+                                      onClick={() => handleSelectMaterial(m.alpha)}
+                                      className={`cursor-pointer transition-colors ${
+                                        isSelected
+                                          ? 'bg-blue-50 text-blue-800'
+                                          : 'text-slate-700 hover:bg-slate-50'
+                                      }`}
+                                    >
+                                      <td className="px-2 py-1 font-sans font-medium whitespace-nowrap">
+                                        {m.name}
+                                      </td>
+                                      <td className="px-1.5 py-1 text-right">{m.k}</td>
+                                      <td className="px-1.5 py-1 text-right">{m.cp}</td>
+                                      <td className="px-2 py-1 text-right">{m.rho}</td>
+                                    </tr>
+                                  );
+                                })}
+                                {!matchingPreset && (
+                                  <tr className="bg-blue-50 text-blue-800">
+                                    <td className="px-2 py-1 font-sans font-medium whitespace-nowrap">
+                                      Custom Alloy
+                                    </td>
+                                    <td className="px-1.5 py-1 text-right">{baseK}</td>
+                                    <td className="px-1.5 py-1 text-right">{baseCp}</td>
+                                    <td className="px-2 py-1 text-right">{rho}</td>
+                                  </tr>
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                          <p className="text-[10px] text-slate-500">
+                            Units: k in W/(m·K) · cₚ in J/(kg·K) · ρ in kg/m³ · Click Properties to pin.
+                          </p>
+                        </div>
+                      </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
