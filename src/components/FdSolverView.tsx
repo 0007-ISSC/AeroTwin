@@ -11,8 +11,11 @@ import {
   SlidersHorizontal,
   Info,
   X,
+  Flame,
+  FileText,
 } from 'lucide-react';
 import { solveHeatFd1D, generateHeatFdTimeSeriesCsv, MATERIAL_PRESETS } from '../math/heatSolvers';
+import { generateFdLabReportPdf } from '../utils/fdLabReportPdf';
 import { MaterialPresetSelector } from './MaterialPresetSelector';
 
 interface FdSolverViewProps {
@@ -32,8 +35,10 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
   const [playing, setPlaying] = useState(false);
   const [viewMode, setViewMode] = useState<'interactive' | 'original'>('interactive');
   const [compareMode, setCompareMode] = useState<'overlay' | 'side-by-side'>('overlay');
+  const [showGradientMap, setShowGradientMap] = useState(false);
   const [probeIdx, setProbeIdx] = useState<number>(25);
   const [csvExported, setCsvExported] = useState(false);
+  const [pdfExported, setPdfExported] = useState(false);
   const [propsTooltipPinned, setPropsTooltipPinned] = useState(false);
   const [propsTooltipHovered, setPropsTooltipHovered] = useState(false);
   const propsTooltipRef = useRef<HTMLDivElement | null>(null);
@@ -293,13 +298,124 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
     return maxE;
   }, [result]);
 
+  const computeGradientField = (u: number[], dx: number) => {
+    const n = u.length;
+    const grad: number[] = new Array(n);
+    if (n < 2) return { grad: [0], maxAbs: 1 };
+    grad[0] = (u[1] - u[0]) / dx;
+    grad[n - 1] = (u[n - 1] - u[n - 2]) / dx;
+    for (let i = 1; i < n - 1; i++) {
+      grad[i] = (u[i + 1] - u[i - 1]) / (2 * dx);
+    }
+    let maxAbs = 0;
+    for (let i = 0; i < n; i++) {
+      const a = Math.abs(grad[i]);
+      if (a > maxAbs) maxAbs = a;
+    }
+    return { grad, maxAbs: maxAbs > 1e-12 ? maxAbs : 1 };
+  };
+
+  // Diverging color ramp for dT/dx: + (leftward heat flux) = blue, 0 = neutral, - (rightward heat flux) = red
+  const gradientColor = (norm: number): string => {
+    const t = Math.max(-1, Math.min(1, norm));
+    const lerp = (a: number, b: number, f: number) => Math.round(a + (b - a) * f);
+    if (t >= 0) {
+      // #f1f5f9 -> #2563eb
+      const rC = lerp(241, 37, t);
+      const gC = lerp(245, 99, t);
+      const bC = lerp(249, 235, t);
+      return `rgb(${rC}, ${gC}, ${bC})`;
+    }
+    // #f1f5f9 -> #dc2626
+    const mag = -t;
+    const rC = lerp(241, 220, mag);
+    const gC = lerp(245, 38, mag);
+    const bC = lerp(249, 38, mag);
+    return `rgb(${rC}, ${gC}, ${bC})`;
+  };
+
+  const fluxData = useMemo(() => {
+    const fd = computeGradientField(result.uFd, result.dx);
+    const exact = computeGradientField(result.uExact, result.dx);
+    // Use shared max scale so side-by-side gradients are visually honest
+    const sharedMax = Math.max(fd.maxAbs, exact.maxAbs);
+    const fdStops = result.x.map((xi, i) => ({
+      offset: `${(xi * 100).toFixed(2)}%`,
+      color: gradientColor(fd.grad[i] / sharedMax),
+      norm: fd.grad[i] / sharedMax,
+    }));
+    const exactStops = result.x.map((xi, i) => ({
+      offset: `${(xi * 100).toFixed(2)}%`,
+      color: gradientColor(exact.grad[i] / sharedMax),
+      norm: exact.grad[i] / sharedMax,
+    }));
+    const cssGradient = (stops: { offset: string; color: string }[]) =>
+      `linear-gradient(to right, ${stops.map((s) => `${s.color} ${s.offset}`).join(', ')})`;
+
+    return {
+      fdGrad: fd.grad,
+      exactGrad: exact.grad,
+      sharedMax,
+      fdStops,
+      exactStops,
+      fdCss: cssGradient(fdStops),
+      exactCss: cssGradient(exactStops),
+    };
+  }, [result]);
+
   const safeIdx = Math.min(Math.max(0, probeIdx), result.x.length - 1);
   const probeX = result.x[safeIdx] ?? 0;
   const probeFd = result.uFd[safeIdx] ?? 0;
   const probeExact = result.uExact[safeIdx] ?? 0;
   const probeDiff = probeFd - probeExact;
+  const probeFdGrad = fluxData.fdGrad[safeIdx] ?? 0;
+  const probeFdFlux = -baseK * probeFdGrad;
+  const probeFluxDir =
+    Math.abs(probeFdGrad) < 1e-4 * fluxData.sharedMax
+      ? 'Zero Flux'
+      : probeFdFlux < 0
+        ? '← Left'
+        : 'Right →';
 
   const formatVal = (val: number) => (Math.abs(val) < 100 ? val.toFixed(4) : val.toExponential(2));
+
+  const handleExportPdf = () => {
+    generateFdLabReportPdf({
+      result,
+      nx,
+      alpha,
+      dt,
+      tEnd,
+      rho,
+      baseK,
+      baseCp,
+      materialName: matchingPreset ? matchingPreset.name : 'Custom Alloy',
+      isCustomAlloy: !matchingPreset,
+      compareMode,
+      showGradientMap,
+      probeIdx: safeIdx,
+      cfl: {
+        rCrit: cfl.rCrit,
+        dtMax: cfl.dtMax,
+        utilizationPct: cfl.utilizationPct,
+        marginPct: cfl.marginPct,
+        gNyquist: cfl.gNyquist,
+        gMaxAbs: cfl.gMaxAbs,
+        growthPerStepPct: cfl.growthPerStepPct,
+        regime: cfl.regime,
+        label: cfl.label,
+        badgeText: cfl.badgeText,
+        guidance: cfl.guidance,
+        curveColor: cfl.curveColor,
+      },
+      fdGrad: fluxData.fdGrad,
+      exactGrad: fluxData.exactGrad,
+      sharedGradMax: fluxData.sharedMax,
+      maxAbsErr,
+    });
+    setPdfExported(true);
+    window.setTimeout(() => setPdfExported(false), 1800);
+  };
 
   const handleSvgMove = (
     e: React.MouseEvent<SVGSVGElement>,
@@ -966,6 +1082,22 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
 
                   <button
                     type="button"
+                    aria-pressed={showGradientMap}
+                    onClick={() => setShowGradientMap((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      showGradientMap
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                    title="Toggle temperature gradient color map (∂u/∂x) showing Fourier thermal flux direction"
+                    aria-label="Toggle temperature gradient color map for thermal flux direction"
+                  >
+                    <Flame className="w-3.5 h-3.5" aria-hidden="true" />
+                    Flux Map
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={handleExportCsv}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       csvExported
@@ -978,94 +1110,195 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                     {csvExported ? <Check className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
                     {csvExported ? 'Exported' : 'Export CSV'}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportPdf}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      pdfExported
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800'
+                    }`}
+                    title="Generate a formatted 2-page PDF laboratory report with embedded charts, parameters, and error table"
+                    aria-label="Export formatted PDF laboratory report"
+                  >
+                    {pdfExported ? <Check className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
+                    {pdfExported ? 'PDF Saved' : 'Export PDF'}
+                  </button>
                 </div>
               </div>
 
               {compareMode === 'overlay' ? (
-                <div className="w-full overflow-x-auto">
-                  <svg
-                    viewBox={`0 0 ${chart.width} ${chart.height}`}
-                    className="w-full h-auto cursor-crosshair select-none"
-                    onMouseMove={(e) => handleSvgMove(e, chart.width, chart.padL, chart.plotW)}
-                    role="img"
-                    aria-label="1D finite-difference simulation versus exact solution overlay"
-                  >
-                    {chart.yTicks.map((tick, i) => (
-                      <g key={i}>
-                        <line
-                          x1={chart.padL}
-                          x2={chart.width - chart.padR}
-                          y1={chart.yPx(tick)}
-                          y2={chart.yPx(tick)}
-                          stroke={Math.abs(tick) < 1e-6 ? '#94a3b8' : '#e2e8f0'}
-                          strokeWidth={1}
+                <div className="space-y-3">
+                  <div className="w-full overflow-x-auto">
+                    <svg
+                      viewBox={`0 0 ${chart.width} ${chart.height}`}
+                      className="w-full h-auto cursor-crosshair select-none"
+                      onMouseMove={(e) => handleSvgMove(e, chart.width, chart.padL, chart.plotW)}
+                      role="img"
+                      aria-label="1D finite-difference simulation versus exact solution overlay"
+                    >
+                      {showGradientMap && (
+                        <defs>
+                          <linearGradient id="fd-flux-grad-overlay" x1="0%" y1="0%" x2="100%" y2="0%">
+                            {fluxData.fdStops.map((s, i) => (
+                              <stop key={i} offset={s.offset} stopColor={s.color} />
+                            ))}
+                          </linearGradient>
+                        </defs>
+                      )}
+
+                      {showGradientMap && (
+                        <rect
+                          x={chart.padL}
+                          y={chart.padT}
+                          width={chart.plotW}
+                          height={chart.plotH}
+                          fill="url(#fd-flux-grad-overlay)"
+                          opacity={0.18}
                         />
+                      )}
+
+                      {chart.yTicks.map((tick, i) => (
+                        <g key={i}>
+                          <line
+                            x1={chart.padL}
+                            x2={chart.width - chart.padR}
+                            y1={chart.yPx(tick)}
+                            y2={chart.yPx(tick)}
+                            stroke={Math.abs(tick) < 1e-6 ? '#94a3b8' : '#e2e8f0'}
+                            strokeWidth={1}
+                          />
+                          <text
+                            x={chart.padL - 8}
+                            y={chart.yPx(tick) + 4}
+                            textAnchor="end"
+                            fontSize="11"
+                            className="font-mono fill-slate-500"
+                          >
+                            {tick.toFixed(Math.abs(chart.yMax) > 3 ? 1 : 2)}
+                          </text>
+                        </g>
+                      ))}
+
+                      {[0, 0.25, 0.5, 0.75, 1.0].map((tick) => (
                         <text
-                          x={chart.padL - 8}
-                          y={chart.yPx(tick) + 4}
-                          textAnchor="end"
+                          key={tick}
+                          x={chart.xPx(tick)}
+                          y={chart.height - chart.padB + 18}
+                          textAnchor="middle"
                           fontSize="11"
                           className="font-mono fill-slate-500"
                         >
-                          {tick.toFixed(Math.abs(chart.yMax) > 3 ? 1 : 2)}
+                          {tick.toFixed(2)}
                         </text>
-                      </g>
-                    ))}
+                      ))}
 
-                    {[0, 0.25, 0.5, 0.75, 1.0].map((tick) => (
+                      <path d={chart.exactPath} fill="none" stroke="#0f172a" strokeWidth={2.2} />
+                      <path
+                        d={chart.fdPath}
+                        fill="none"
+                        stroke={cfl.curveColor}
+                        strokeWidth={1.6}
+                      />
+
+                      {result.x.map((xi, i) => {
+                        if (result.isStable && i % 2 !== 0 && i !== result.x.length - 1) return null;
+                        return (
+                          <circle
+                            key={i}
+                            cx={chart.xPx(xi)}
+                            cy={chart.yPx(result.uFd[i])}
+                            r={result.isStable ? 2.6 : 2.3}
+                            fill={cfl.curveColor}
+                          />
+                        );
+                      })}
+
+                      <line
+                        x1={chart.xPx(probeX)}
+                        x2={chart.xPx(probeX)}
+                        y1={chart.padT}
+                        y2={chart.height - chart.padB}
+                        stroke="#64748b"
+                        strokeWidth={1}
+                        strokeDasharray="3 3"
+                      />
+
                       <text
-                        key={tick}
-                        x={chart.xPx(tick)}
-                        y={chart.height - chart.padB + 18}
+                        x={chart.padL + chart.plotW / 2}
+                        y={chart.height - 6}
                         textAnchor="middle"
                         fontSize="11"
-                        className="font-mono fill-slate-500"
+                        className="font-mono fill-slate-600"
                       >
-                        {tick.toFixed(2)}
+                        Rod position x (m)
                       </text>
-                    ))}
+                    </svg>
+                  </div>
 
-                    <path d={chart.exactPath} fill="none" stroke="#0f172a" strokeWidth={2.2} />
-                    <path
-                      d={chart.fdPath}
-                      fill="none"
-                      stroke={cfl.curveColor}
-                      strokeWidth={1.6}
-                    />
-
-                    {result.x.map((xi, i) => {
-                      if (result.isStable && i % 2 !== 0 && i !== result.x.length - 1) return null;
-                      return (
-                        <circle
-                          key={i}
-                          cx={chart.xPx(xi)}
-                          cy={chart.yPx(result.uFd[i])}
-                          r={result.isStable ? 2.6 : 2.3}
-                          fill={cfl.curveColor}
+                  {showGradientMap && (
+                    <div className="rounded-md border border-slate-200 bg-slate-50 p-3 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="font-semibold text-slate-800">
+                          Thermal Flux Direction Map · Fourier’s Law (q″ = −k·∂u/∂x)
+                        </span>
+                        <span className="font-mono-tabular text-slate-600">
+                          Probe: ∂u/∂x = {probeFdGrad >= 0 ? '+' : ''}
+                          {probeFdGrad.toFixed(2)} K/m · q″ ={' '}
+                          <strong className="text-slate-900">
+                            {Math.abs(probeFdFlux) < 1000 ? probeFdFlux.toFixed(1) : probeFdFlux.toExponential(2)} W/m²
+                          </strong>{' '}
+                          <span
+                            className={`ml-1 font-sans font-semibold ${
+                              probeFdFlux < -1e-4 ? 'text-blue-600' : probeFdFlux > 1e-4 ? 'text-red-600' : 'text-slate-500'
+                            }`}
+                          >
+                            ({probeFluxDir})
+                          </span>
+                        </span>
+                      </div>
+                      <div
+                        className="relative h-6 w-full rounded border border-slate-200 overflow-hidden flex items-center justify-between px-2"
+                        style={{ background: fluxData.fdCss }}
+                        aria-label="Temperature gradient color bar showing heat flux direction along the rod"
+                      >
+                        {[0.08, 0.22, 0.36, 0.5, 0.64, 0.78, 0.92].map((pos) => {
+                          const idx = Math.min(result.x.length - 1, Math.round(pos * (result.x.length - 1)));
+                          const norm = fluxData.fdGrad[idx] / fluxData.sharedMax;
+                          const sym = Math.abs(norm) < 0.08 ? '0' : norm > 0 ? '←' : '→';
+                          return (
+                            <span
+                              key={pos}
+                              className="text-xs font-bold leading-none drop-shadow-sm text-white/95"
+                              style={{
+                                color: Math.abs(norm) < 0.22 ? '#475569' : '#ffffff',
+                              }}
+                              aria-hidden="true"
+                            >
+                              {sym}
+                            </span>
+                          );
+                        })}
+                        <span
+                          className="absolute top-0 bottom-0 w-0.5 bg-slate-900/80 dark:bg-white/90"
+                          style={{ left: `${probeX * 100}%` }}
+                          aria-hidden="true"
                         />
-                      );
-                    })}
-
-                    <line
-                      x1={chart.xPx(probeX)}
-                      x2={chart.xPx(probeX)}
-                      y1={chart.padT}
-                      y2={chart.height - chart.padB}
-                      stroke="#64748b"
-                      strokeWidth={1}
-                      strokeDasharray="3 3"
-                    />
-
-                    <text
-                      x={chart.padL + chart.plotW / 2}
-                      y={chart.height - 6}
-                      textAnchor="middle"
-                      fontSize="11"
-                      className="font-mono fill-slate-600"
-                    >
-                      Rod position x (m)
-                    </text>
-                  </svg>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono text-slate-500">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block" aria-hidden="true" />
+                          ← Heat flows Left (∂u/∂x &gt; 0, q″ &lt; 0)
+                        </span>
+                        <span>Zero flux peak (∂u/∂x = 0)</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-sm bg-red-600 inline-block" aria-hidden="true" />
+                          Heat flows Right (∂u/∂x &lt; 0, q″ &gt; 0) →
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -1126,6 +1359,25 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                           </text>
                         ))}
 
+                        {showGradientMap && (
+                          <defs>
+                            <linearGradient id="fd-flux-grad-side-fd" x1="0%" y1="0%" x2="100%" y2="0%">
+                              {fluxData.fdStops.map((s, i) => (
+                                <stop key={i} offset={s.offset} stopColor={s.color} />
+                              ))}
+                            </linearGradient>
+                          </defs>
+                        )}
+                        {showGradientMap && (
+                          <rect
+                            x={sideChart.padL}
+                            y={sideChart.padT}
+                            width={sideChart.plotW}
+                            height={sideChart.plotH}
+                            fill="url(#fd-flux-grad-side-fd)"
+                            opacity={0.18}
+                          />
+                        )}
                         <path
                           d={sideChart.fdPath}
                           fill="none"
@@ -1174,6 +1426,38 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                           Rod position x (m)
                         </text>
                       </svg>
+                      {showGradientMap && (
+                        <div className="mt-2 px-1 space-y-1">
+                          <div
+                            className="relative h-4 w-full rounded border border-slate-200 overflow-hidden flex items-center justify-between px-1.5"
+                            style={{ background: fluxData.fdCss }}
+                          >
+                            {[0.12, 0.3, 0.5, 0.7, 0.88].map((pos) => {
+                              const idx = Math.min(result.x.length - 1, Math.round(pos * (result.x.length - 1)));
+                              const norm = fluxData.fdGrad[idx] / fluxData.sharedMax;
+                              return (
+                                <span
+                                  key={pos}
+                                  className="text-[10px] font-bold leading-none"
+                                  style={{ color: Math.abs(norm) < 0.22 ? '#475569' : '#ffffff' }}
+                                  aria-hidden="true"
+                                >
+                                  {Math.abs(norm) < 0.08 ? '0' : norm > 0 ? '←' : '→'}
+                                </span>
+                              );
+                            })}
+                            <span
+                              className="absolute top-0 bottom-0 w-0.5 bg-slate-900/80 dark:bg-white/90"
+                              style={{ left: `${probeX * 100}%` }}
+                              aria-hidden="true"
+                            />
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-500 flex justify-between">
+                            <span>FTCS flux dir.</span>
+                            <span>{probeFluxDir}</span>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Right Panel: Exact Analytical */}
@@ -1229,6 +1513,25 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                           </text>
                         ))}
 
+                        {showGradientMap && (
+                          <defs>
+                            <linearGradient id="fd-flux-grad-side-exact" x1="0%" y1="0%" x2="100%" y2="0%">
+                              {fluxData.exactStops.map((s, i) => (
+                                <stop key={i} offset={s.offset} stopColor={s.color} />
+                              ))}
+                            </linearGradient>
+                          </defs>
+                        )}
+                        {showGradientMap && (
+                          <rect
+                            x={sideChart.padL}
+                            y={sideChart.padT}
+                            width={sideChart.plotW}
+                            height={sideChart.plotH}
+                            fill="url(#fd-flux-grad-side-exact)"
+                            opacity={0.18}
+                          />
+                        )}
                         <path d={sideChart.exactPath} fill="none" stroke="#0f172a" strokeWidth={2.1} />
 
                         <line
@@ -1258,8 +1561,57 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                           Rod position x (m)
                         </text>
                       </svg>
+                      {showGradientMap && (
+                        <div className="mt-2 px-1 space-y-1">
+                          <div
+                            className="relative h-4 w-full rounded border border-slate-200 overflow-hidden flex items-center justify-between px-1.5"
+                            style={{ background: fluxData.exactCss }}
+                          >
+                            {[0.12, 0.3, 0.5, 0.7, 0.88].map((pos) => {
+                              const idx = Math.min(result.x.length - 1, Math.round(pos * (result.x.length - 1)));
+                              const norm = fluxData.exactGrad[idx] / fluxData.sharedMax;
+                              return (
+                                <span
+                                  key={pos}
+                                  className="text-[10px] font-bold leading-none"
+                                  style={{ color: Math.abs(norm) < 0.22 ? '#475569' : '#ffffff' }}
+                                  aria-hidden="true"
+                                >
+                                  {Math.abs(norm) < 0.08 ? '0' : norm > 0 ? '←' : '→'}
+                                </span>
+                              );
+                            })}
+                            <span
+                              className="absolute top-0 bottom-0 w-0.5 bg-slate-900/80 dark:bg-white/90"
+                              style={{ left: `${probeX * 100}%` }}
+                              aria-hidden="true"
+                            />
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-500 flex justify-between">
+                            <span>Exact flux dir.</span>
+                            <span>
+                              ∂u/∂x = {(fluxData.exactGrad[safeIdx] ?? 0) >= 0 ? '+' : ''}
+                              {(fluxData.exactGrad[safeIdx] ?? 0).toFixed(2)}
+                            </span>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
+
+                  {showGradientMap && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-md bg-slate-50 border border-slate-200 text-[10.5px] font-mono text-slate-500">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block" aria-hidden="true" />
+                        ← Leftward heat flux (∂u/∂x &gt; 0)
+                      </span>
+                      <span>q″ = −k·∂u/∂x (shared flux scale)</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-red-600 inline-block" aria-hidden="true" />
+                        Rightward heat flux (∂u/∂x &lt; 0) →
+                      </span>
+                    </div>
+                  )}
 
                   {/* Synchronized Pointwise Comparison Readout */}
                   <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs font-mono-tabular text-slate-600">
