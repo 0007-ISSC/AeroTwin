@@ -13,6 +13,11 @@ import {
   X,
   Flame,
   FileText,
+  SkipBack,
+  SkipForward,
+  StepBack,
+  StepForward,
+  Repeat,
 } from 'lucide-react';
 import { solveHeatFd1D, generateHeatFdTimeSeriesCsv, MATERIAL_PRESETS } from '../math/heatSolvers';
 import { generateFdLabReportPdf } from '../utils/fdLabReportPdf';
@@ -33,6 +38,8 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
   const [dt, setDt] = useState(0.002);
   const [tEnd, setTEnd] = useState(2.0);
   const [playing, setPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+  const [loopEnabled, setLoopEnabled] = useState(false);
   const [viewMode, setViewMode] = useState<'interactive' | 'original'>('interactive');
   const [compareMode, setCompareMode] = useState<'overlay' | 'side-by-side'>('overlay');
   const [showGradientMap, setShowGradientMap] = useState(false);
@@ -109,21 +116,44 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
     window.setTimeout(() => setCsvExported(false), 1800);
   };
 
+  const maxSimTime = result.isStable ? 3.0 : 0.7;
+  const maxSimSteps = Math.max(1, Math.round(maxSimTime / dt));
+  const clampedCurrentStep = Math.min(maxSimSteps, result.nSteps);
+  const progressPct = Math.max(0, Math.min(100, (clampedCurrentStep / maxSimSteps) * 100));
+
+  const jumpToStep = (step: number) => {
+    setPlaying(false);
+    const s = Math.max(0, Math.min(maxSimSteps, Math.round(step)));
+    setTEnd(Number((s * dt).toFixed(6)));
+  };
+
   useEffect(() => {
     if (!playing) return;
-    const maxT = result.isStable ? 2.5 : 0.6;
-    const interval = window.setInterval(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+    // Base sim-seconds per real-second at 1x speed (slower on unstable runs to show oscillations clearly)
+    const baseRate = result.isStable ? 0.55 : 0.14;
+
+    const tick = (now: number) => {
+      const elapsedSec = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
       setTEnd((prev) => {
-        const next = Math.round((prev + 0.02) * 1000) / 1000;
-        if (next >= maxT) {
+        const next = prev + elapsedSec * baseRate * playbackSpeed;
+        if (next >= maxSimTime) {
+          if (loopEnabled) {
+            return 0;
+          }
           setPlaying(false);
-          return maxT;
+          return maxSimTime;
         }
         return next;
       });
-    }, 45);
-    return () => window.clearInterval(interval);
-  }, [playing, result.isStable]);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [playing, result.isStable, playbackSpeed, loopEnabled, maxSimTime]);
 
   const applyPreset = (preset: 'stable' | 'marginal' | 'unstable') => {
     setPlaying(false);
@@ -1642,6 +1672,161 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                   </div>
                 </div>
               )}
+
+              {/* Smooth Explicit FTCS Time-Interval Animation Scrubber */}
+              <div
+                className="mt-4 pt-4 border-t border-slate-100 space-y-2.5"
+                role="region"
+                aria-label="Explicit FTCS time-interval animation scrubber"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => jumpToStep(0)}
+                      disabled={clampedCurrentStep === 0}
+                      className="p-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      title="Jump to initial condition (t = 0)"
+                      aria-label="Jump to initial time step"
+                    >
+                      <SkipBack className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => jumpToStep(clampedCurrentStep - 1)}
+                      disabled={clampedCurrentStep === 0}
+                      className="p-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      title={`Step backward 1 FTCS interval (−${dt.toFixed(4)} s)`}
+                      aria-label="Step backward one FTCS time interval"
+                    >
+                      <StepBack className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!playing && tEnd >= maxSimTime - dt * 0.5) setTEnd(0);
+                        setPlaying((p) => !p);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer"
+                      aria-label={playing ? 'Pause time animation' : 'Play time animation'}
+                    >
+                      {playing ? (
+                        <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      <span>{playing ? 'Pause' : 'Play'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => jumpToStep(clampedCurrentStep + 1)}
+                      disabled={clampedCurrentStep >= maxSimSteps}
+                      className="p-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      title={`Step forward 1 FTCS interval (+${dt.toFixed(4)} s)`}
+                      aria-label="Step forward one FTCS time interval"
+                    >
+                      <StepForward className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => jumpToStep(maxSimSteps)}
+                      disabled={clampedCurrentStep >= maxSimSteps}
+                      className="p-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      title={`Jump to final time (${maxSimTime.toFixed(2)} s)`}
+                      aria-label="Jump to final time step"
+                    >
+                      <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={loopEnabled}
+                      onClick={() => setLoopEnabled((v) => !v)}
+                      className={`p-1.5 rounded-md border transition-colors cursor-pointer ${
+                        loopEnabled
+                          ? 'border-blue-600 bg-blue-50 text-blue-700'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                      }`}
+                      title="Loop animation playback"
+                      aria-label="Toggle playback loop"
+                    >
+                      <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="text-[11px] font-mono-tabular text-slate-600">
+                      Step <strong className="text-slate-900">{clampedCurrentStep}</strong> / {maxSimSteps} · t ={' '}
+                      <strong className="text-slate-900">{tEnd.toFixed(3)} s</strong>
+                    </span>
+
+                    <div
+                      className="flex items-center gap-0.5 p-0.5 rounded-md bg-slate-100 border border-slate-200"
+                      role="group"
+                      aria-label="Animation playback speed"
+                    >
+                      {[0.5, 1, 2, 4].map((spd) => (
+                        <button
+                          key={spd}
+                          type="button"
+                          aria-pressed={playbackSpeed === spd}
+                          onClick={() => setPlaybackSpeed(spd)}
+                          className={`px-1.5 py-0.5 text-[10.5px] font-mono rounded transition-colors cursor-pointer ${
+                            playbackSpeed === spd
+                              ? 'bg-white text-slate-900 shadow-sm font-semibold'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {spd}×
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Progress-backed Tactile Scrubber Track */}
+                <div className="space-y-1">
+                  <div className="relative h-5 flex items-center">
+                    <div className="absolute inset-x-0 h-1.5 rounded-full bg-slate-200/80 dark:bg-slate-700/80 overflow-hidden pointer-events-none">
+                      <div
+                        className={`h-full transition-[width] duration-75 ${cfl.swatchClass}`}
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                    <input
+                      id="fd-time-scrubber"
+                      type="range"
+                      min={0}
+                      max={maxSimSteps}
+                      step={1}
+                      value={clampedCurrentStep}
+                      onChange={(e) => jumpToStep(parseInt(e.target.value, 10))}
+                      aria-label="Scrub through explicit FTCS time steps"
+                      className="relative z-10 w-full appearance-none bg-transparent! cursor-pointer lab-slider"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] font-mono-tabular text-slate-500">
+                    {(result.isStable
+                      ? [0, 0.5, 1.0, 2.0, 3.0]
+                      : [0, 0.15, 0.3, 0.442, 0.7]
+                    ).map((mark) => (
+                      <button
+                        key={mark}
+                        type="button"
+                        onClick={() => {
+                          setPlaying(false);
+                          setTEnd(Math.min(maxSimTime, mark));
+                        }}
+                        className={`hover:text-blue-600 transition-colors cursor-pointer ${
+                          Math.abs(tEnd - mark) < dt * 2 ? 'font-semibold text-slate-900' : ''
+                        }`}
+                        title={`Jump to t = ${mark.toFixed(mark === 0.442 ? 3 : 2)} s`}
+                      >
+                        t={mark === 0.442 ? '0.442' : mark.toFixed(2)}s
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
 
               <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-500">
                 <span>Formula: r = α·Δt / Δx² = {result.r.toFixed(4)}</span>
