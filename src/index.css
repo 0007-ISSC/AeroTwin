@@ -357,6 +357,47 @@ html.dark .gm-style-iw-c .text-slate-600 {
   color: #475569;
 }
 
+/* Animated heat flux vector arrows on FD Solver gradient map */
+@keyframes flux-drift-left {
+  0% {
+    transform: translateX(4px);
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-6px);
+    opacity: 0.35;
+  }
+}
+
+@keyframes flux-drift-right {
+  0% {
+    transform: translateX(-4px);
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(6px);
+    opacity: 0.35;
+  }
+}
+
+.flux-vector-left {
+  animation-name: flux-drift-left;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.flux-vector-right {
+  animation-name: flux-drift-right;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -407,6 +407,73 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
         ? '← Left'
         : 'Right →';
 
+  const renderFluxArrows = (
+    c: { xPx: (x: number) => number; padT: number; plotH: number },
+    grad: number[],
+    positions: number[],
+    maxShaftPx: number,
+    yCenter: number,
+    keyPrefix: string,
+  ) => {
+    return positions.map((pos, k) => {
+      const idx = Math.min(result.x.length - 1, Math.round(pos * (result.x.length - 1)));
+      const g = grad[idx] ?? 0;
+      const norm = g / fluxData.sharedMax;
+      const mag = Math.abs(norm);
+      const cx = c.xPx(pos);
+
+      // Peak / near-zero flux node: render a crisp subtle adiabatic node marker
+      if (mag < 0.06) {
+        return (
+          <g key={`${keyPrefix}-${k}`} aria-hidden="true">
+            <circle cx={cx} cy={yCenter} r={3} fill="none" stroke="#64748b" strokeWidth={1.4} />
+            <circle cx={cx} cy={yCenter} r={1} fill="#64748b" />
+          </g>
+        );
+      }
+
+      const flowsLeft = norm > 0; // dT/dx > 0 => q'' = -k * dT/dx < 0 (flows left)
+      const dir = flowsLeft ? -1 : 1;
+      const color = flowsLeft ? '#2563eb' : '#dc2626';
+      const shaftHalf = Math.max(5, Math.min(maxShaftPx, maxShaftPx * (0.35 + 0.65 * mag)));
+      const headLen = 5.5;
+      const headHalfW = 3.6;
+      const xTail = cx - dir * shaftHalf;
+      const xTip = cx + dir * shaftHalf;
+      const xBase = xTip - dir * headLen;
+      // Faster flow where gradient is steeper, gently staggered outward from center peak
+      const durationSec = (2.3 - 1.25 * Math.min(1, mag)).toFixed(2);
+      const delaySec = (Math.abs(pos - 0.5) * 0.9).toFixed(2);
+      const qVal = -baseK * g;
+
+      return (
+        <g
+          key={`${keyPrefix}-${k}`}
+          className={flowsLeft ? 'flux-vector-left' : 'flux-vector-right'}
+          style={{
+            animationDuration: `${durationSec}s`,
+            animationDelay: `${delaySec}s`,
+          }}
+        >
+          <title>{`x = ${result.x[idx].toFixed(2)} m · q″ = ${Math.abs(qVal) < 1000 ? qVal.toFixed(1) : qVal.toExponential(2)} W/m² (${flowsLeft ? 'left' : 'right'})`}</title>
+          <line
+            x1={xTail}
+            y1={yCenter}
+            x2={xBase}
+            y2={yCenter}
+            stroke={color}
+            strokeWidth={1.8 + 0.9 * Math.min(1, mag)}
+            strokeLinecap="round"
+          />
+          <polygon
+            points={`${xTip},${yCenter} ${xBase},${yCenter - headHalfW} ${xBase},${yCenter + headHalfW}`}
+            fill={color}
+          />
+        </g>
+      );
+    });
+  };
+
   const formatVal = (val: number) => (Math.abs(val) < 100 ? val.toFixed(4) : val.toExponential(2));
 
   const handleExportPdf = () => {
@@ -1179,14 +1246,33 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                       )}
 
                       {showGradientMap && (
-                        <rect
-                          x={chart.padL}
-                          y={chart.padT}
-                          width={chart.plotW}
-                          height={chart.plotH}
-                          fill="url(#fd-flux-grad-overlay)"
-                          opacity={0.18}
-                        />
+                        <>
+                          <rect
+                            x={chart.padL}
+                            y={chart.padT}
+                            width={chart.plotW}
+                            height={chart.plotH}
+                            fill="url(#fd-flux-grad-overlay)"
+                            opacity={0.18}
+                          />
+                          {/* Animated heat flux vector field along upper & lower gradient bands */}
+                          {renderFluxArrows(
+                            chart,
+                            fluxData.fdGrad,
+                            [0.08, 0.19, 0.3, 0.4, 0.5, 0.6, 0.7, 0.81, 0.92],
+                            17,
+                            chart.padT + chart.plotH - 22,
+                            'ov-bot',
+                          )}
+                          {renderFluxArrows(
+                            chart,
+                            fluxData.fdGrad,
+                            [0.14, 0.28, 0.42, 0.58, 0.72, 0.86],
+                            14,
+                            chart.padT + 22,
+                            'ov-top',
+                          )}
+                        </>
                       )}
 
                       {chart.yTicks.map((tick, i) => (
@@ -1300,9 +1386,13 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                           return (
                             <span
                               key={pos}
-                              className="text-xs font-bold leading-none drop-shadow-sm text-white/95"
+                              className={`text-xs font-bold leading-none drop-shadow-sm ${
+                                Math.abs(norm) >= 0.08 ? (norm > 0 ? 'flux-vector-left' : 'flux-vector-right') : ''
+                              }`}
                               style={{
                                 color: Math.abs(norm) < 0.22 ? '#475569' : '#ffffff',
+                                animationDuration: `${(2.3 - 1.2 * Math.min(1, Math.abs(norm))).toFixed(2)}s`,
+                                animationDelay: `${(Math.abs(pos - 0.5) * 0.9).toFixed(2)}s`,
                               }}
                               aria-hidden="true"
                             >
@@ -1399,14 +1489,24 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                           </defs>
                         )}
                         {showGradientMap && (
-                          <rect
-                            x={sideChart.padL}
-                            y={sideChart.padT}
-                            width={sideChart.plotW}
-                            height={sideChart.plotH}
-                            fill="url(#fd-flux-grad-side-fd)"
-                            opacity={0.18}
-                          />
+                          <>
+                            <rect
+                              x={sideChart.padL}
+                              y={sideChart.padT}
+                              width={sideChart.plotW}
+                              height={sideChart.plotH}
+                              fill="url(#fd-flux-grad-side-fd)"
+                              opacity={0.18}
+                            />
+                            {renderFluxArrows(
+                              sideChart,
+                              fluxData.fdGrad,
+                              [0.12, 0.26, 0.39, 0.5, 0.61, 0.74, 0.88],
+                              13,
+                              sideChart.padT + sideChart.plotH - 19,
+                              'sd-fd-bot',
+                            )}
+                          </>
                         )}
                         <path
                           d={sideChart.fdPath}
@@ -1468,8 +1568,14 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                               return (
                                 <span
                                   key={pos}
-                                  className="text-[10px] font-bold leading-none"
-                                  style={{ color: Math.abs(norm) < 0.22 ? '#475569' : '#ffffff' }}
+                                  className={`text-[10px] font-bold leading-none ${
+                                    Math.abs(norm) >= 0.08 ? (norm > 0 ? 'flux-vector-left' : 'flux-vector-right') : ''
+                                  }`}
+                                  style={{
+                                    color: Math.abs(norm) < 0.22 ? '#475569' : '#ffffff',
+                                    animationDuration: `${(2.3 - 1.2 * Math.min(1, Math.abs(norm))).toFixed(2)}s`,
+                                    animationDelay: `${(Math.abs(pos - 0.5) * 0.9).toFixed(2)}s`,
+                                  }}
                                   aria-hidden="true"
                                 >
                                   {Math.abs(norm) < 0.08 ? '0' : norm > 0 ? '←' : '→'}
@@ -1553,14 +1659,24 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                           </defs>
                         )}
                         {showGradientMap && (
-                          <rect
-                            x={sideChart.padL}
-                            y={sideChart.padT}
-                            width={sideChart.plotW}
-                            height={sideChart.plotH}
-                            fill="url(#fd-flux-grad-side-exact)"
-                            opacity={0.18}
-                          />
+                          <>
+                            <rect
+                              x={sideChart.padL}
+                              y={sideChart.padT}
+                              width={sideChart.plotW}
+                              height={sideChart.plotH}
+                              fill="url(#fd-flux-grad-side-exact)"
+                              opacity={0.18}
+                            />
+                            {renderFluxArrows(
+                              sideChart,
+                              fluxData.exactGrad,
+                              [0.12, 0.26, 0.39, 0.5, 0.61, 0.74, 0.88],
+                              13,
+                              sideChart.padT + sideChart.plotH - 19,
+                              'sd-ex-bot',
+                            )}
+                          </>
                         )}
                         <path d={sideChart.exactPath} fill="none" stroke="#0f172a" strokeWidth={2.1} />
 
@@ -1603,8 +1719,14 @@ export const FdSolverView: React.FC<FdSolverViewProps> = ({ onAskAi }) => {
                               return (
                                 <span
                                   key={pos}
-                                  className="text-[10px] font-bold leading-none"
-                                  style={{ color: Math.abs(norm) < 0.22 ? '#475569' : '#ffffff' }}
+                                  className={`text-[10px] font-bold leading-none ${
+                                    Math.abs(norm) >= 0.08 ? (norm > 0 ? 'flux-vector-left' : 'flux-vector-right') : ''
+                                  }`}
+                                  style={{
+                                    color: Math.abs(norm) < 0.22 ? '#475569' : '#ffffff',
+                                    animationDuration: `${(2.3 - 1.2 * Math.min(1, Math.abs(norm))).toFixed(2)}s`,
+                                    animationDelay: `${(Math.abs(pos - 0.5) * 0.9).toFixed(2)}s`,
+                                  }}
                                   aria-hidden="true"
                                 >
                                   {Math.abs(norm) < 0.08 ? '0' : norm > 0 ? '←' : '→'}
