@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Activity,
   BookOpen,
+  Box,
   Cpu,
+  Flame,
+  Gamepad2,
   Grid,
   LayoutDashboard,
+  MapPin,
   Menu,
   MessageSquare,
   Moon,
@@ -12,15 +17,31 @@ import {
   Thermometer,
   X,
 } from 'lucide-react';
+import { auth } from './lib/firebase';
 import { OverviewView } from './components/OverviewView';
 import { FdSolverView } from './components/FdSolverView';
 import { PlateAndAutogradView } from './components/PlateAndAutogradView';
 import { PinnLabView } from './components/PinnLabView';
-import { BladeDigitalTwinView } from './components/BladeDigitalTwinView';
 import { JournalView } from './components/JournalView';
+import { AiStudioView } from './components/AiStudioView';
+import { Turbine3DView } from './components/Turbine3DView';
+import { MapsView } from './components/MapsView';
+import { ThermalGameView } from './components/ThermalGameView';
+import { TempCheckerView } from './components/TempCheckerView';
+import { AuthButton } from './components/AuthButton';
 import { AiTutorDrawer } from './components/AiTutorDrawer';
 
-export type TabKey = 'overview' | 'fd' | 'plate' | 'pinn' | 'blade' | 'journal';
+type TabKey =
+  | 'overview'
+  | 'tempcheck'
+  | 'fd'
+  | 'plate'
+  | 'pinn'
+  | 'journal'
+  | 'studio'
+  | 'rig3d'
+  | 'maps'
+  | 'game';
 type TutorTabKey = 'overview' | 'fd' | 'plate' | 'pinn' | 'journal';
 
 interface NavEntry {
@@ -35,16 +56,25 @@ const NAV_GROUPS: { title: string; items: NavEntry[] }[] = [
     title: 'Workspace',
     items: [
       { key: 'overview', label: 'Overview', group: 'Workspace', icon: LayoutDashboard },
+      { key: 'tempcheck', label: 'Temp Checker', group: 'Workspace', icon: Thermometer },
       { key: 'journal', label: 'Journal', group: 'Workspace', icon: BookOpen },
     ],
   },
   {
-    title: 'Physics & Digital Twin',
+    title: 'Simulation Labs',
     items: [
-      { key: 'blade', label: 'Blade Heatmap', group: 'Physics & Digital Twin', icon: Thermometer },
-      { key: 'pinn', label: 'PINN Lab', group: 'Physics & Digital Twin', icon: Cpu },
-      { key: 'fd', label: 'FD Solver', group: 'Physics & Digital Twin', icon: Activity },
-      { key: 'plate', label: '2D Plate', group: 'Physics & Digital Twin', icon: Grid },
+      { key: 'fd', label: 'FD Solver', group: 'Simulation Labs', icon: Activity },
+      { key: 'plate', label: '2D Plate', group: 'Simulation Labs', icon: Grid },
+      { key: 'pinn', label: 'PINN Lab', group: 'Simulation Labs', icon: Cpu },
+      { key: 'rig3d', label: '3D Turbine Rig', group: 'Simulation Labs', icon: Box },
+    ],
+  },
+  {
+    title: 'Tools & Research',
+    items: [
+      { key: 'studio', label: 'AI Studio', group: 'Tools & Research', icon: Flame },
+      { key: 'maps', label: 'Research Maps', group: 'Tools & Research', icon: MapPin },
+      { key: 'game', label: 'Thermal Game', group: 'Tools & Research', icon: Gamepad2 },
     ],
   },
 ];
@@ -52,12 +82,16 @@ const NAV_GROUPS: { title: string; items: NavEntry[] }[] = [
 const ALL_NAV_ITEMS: NavEntry[] = NAV_GROUPS.flatMap((g) => g.items);
 
 const DEFAULT_CONTEXT: Record<TabKey, string> = {
-  overview: 'Overview · Weeks 1–2 AeroTwin Thermal Digital Twin · Gate A Passed',
-  blade: 'Blade Heatmap · Real 3D Cambered Turbine Blade PINN · Alloy Safe Limits & Physics Audit',
+  overview: 'Overview · Exact PDE verifier · Gate A Passed (0.006103)',
+  tempcheck: 'Temp Checker · Real-time SI cooling & safety limit calculator',
   fd: 'FD Solver · Explicit FTCS scheme · Day 5 benchmark',
-  plate: '2D Plate & Autograd Lab · Days 2, 4, 9 & 10',
-  pinn: 'PINN Lab · Live trainer, DeepXDE comparison & Day 6/7 ablations',
-  journal: 'Weeks 1–2 Engineering Journal · 0007-ISSC/AeroTwin',
+  plate: '2D Plate & Autograd Lab · Days 2 & 4',
+  pinn: 'PINN Lab · Live trainer & Day 6/7 ablations',
+  journal: 'Week 1 Journal · 0007-ISSC/AeroTwin',
+  studio: 'AI Studio · Grounded chat, Decisions API, Doc Analyzer, Embeddings, Live Audio',
+  rig3d: '3D Turbine Rig · Procedural Three.js thermal rotor assembly',
+  maps: 'Global Research Labs · Google Maps Platform & Maps Grounding',
+  game: 'Thermal Equilibrium · Interactive 1D heat-equation arcade game',
 };
 
 function toTutorTab(tab: TabKey): TutorTabKey {
@@ -99,6 +133,8 @@ export const App: React.FC = () => {
   const [tutorOpen, setTutorOpen] = useState(false);
   const [liveContext, setLiveContext] = useState<string | null>(null);
   const [pendingPrompt, setPendingPrompt] = useState<{ text: string; id: number } | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
       return localStorage.getItem('aerotwin-theme') === 'dark';
@@ -115,6 +151,19 @@ export const App: React.FC = () => {
       // ignore storage failure
     }
   }, [darkMode]);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const handler = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handler);
+    return () => window.removeEventListener('gmp-quota-exceeded', handler);
+  }, []);
 
   const handleAskAi = useCallback((prompt: string, context: string) => {
     setLiveContext(context);
@@ -146,7 +195,7 @@ export const App: React.FC = () => {
             <div className="text-sm font-semibold tracking-tight text-slate-900 truncate">
               AeroTwin Lab
             </div>
-            <div className="text-[11px] text-slate-500 truncate">Thermal Digital Twin</div>
+            <div className="text-[11px] text-slate-500 truncate">Thermal Physics Suite</div>
           </div>
         </a>
         {showClose && (
@@ -196,17 +245,19 @@ export const App: React.FC = () => {
 
       <div className="px-4 py-3.5 border-t border-slate-200 text-[11px] text-slate-500 shrink-0">
         <div className="font-mono text-slate-600 truncate">0007-ISSC/AeroTwin</div>
-        <div className="mt-0.5 truncate">Weeks 1–2 · Bobby Raj</div>
+        <div className="mt-0.5 truncate">Week 1 · Bobby Raj</div>
       </div>
     </div>
   );
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
+      {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-60 shrink-0 bg-white border-r border-slate-200 sticky top-0 h-screen">
         {renderSidebarContent(false)}
       </aside>
 
+      {/* Mobile Slide-Over Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Navigation">
           <div
@@ -220,7 +271,26 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
+        {mapsQuotaExceeded && (
+          <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2 text-xs text-center sticky top-0 z-40">
+            <span>
+              Google Maps Platform quota reached. If you are the app owner, visit{' '}
+              <a
+                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold text-amber-950 hover:text-amber-800"
+              >
+                maps developer site
+              </a>{' '}
+              for instructions to update your account.
+            </span>
+          </div>
+        )}
+
+        {/* Lean Top Utility Bar */}
         <header className="sticky top-0 z-20 h-14 bg-white/90 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -246,6 +316,7 @@ export const App: React.FC = () => {
             >
               {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </button>
+            <AuthButton user={user} />
             <button
               onClick={() => setTutorOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
@@ -256,19 +327,23 @@ export const App: React.FC = () => {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1260px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+        <main className="flex-1 w-full max-w-[1220px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
           {activeTab === 'overview' && <OverviewView onNavigate={handleTabChange} />}
-          {activeTab === 'blade' && <BladeDigitalTwinView />}
+          {activeTab === 'tempcheck' && <TempCheckerView onAskAi={handleAskAi} />}
           {activeTab === 'fd' && <FdSolverView onAskAi={handleAskAi} />}
           {activeTab === 'plate' && <PlateAndAutogradView />}
           {activeTab === 'pinn' && <PinnLabView onAskAi={handleAskAi} />}
           {activeTab === 'journal' && <JournalView />}
+          {activeTab === 'studio' && <AiStudioView user={user} />}
+          {activeTab === 'rig3d' && <Turbine3DView />}
+          {activeTab === 'maps' && <MapsView />}
+          {activeTab === 'game' && <ThermalGameView user={user} />}
         </main>
 
         <footer className="border-t border-slate-200 px-4 sm:px-6 lg:px-8 py-4 mt-8">
-          <div className="max-w-[1260px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-            <span>AeroTwin Lab · Weeks 1–2 Turbine Blade Heat-Conduction PINN Workbench</span>
-            <span className="font-mono-tabular">1D L₂ = 0.006103 · 2D vs FD = 0.008768</span>
+          <div className="max-w-[1220px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>AeroTwin Lab · 1D Heat-Equation &amp; Physics-Informed Neural Network Workbench</span>
+            <span className="font-mono-tabular">Benchmark L₂ = 0.006103</span>
           </div>
         </footer>
       </div>

@@ -5,7 +5,7 @@ import { exactDerivatives1D, exactSolution1D } from '../math/heatSolvers';
 import heroThermalImg from '../assets/images/aerotwin_hero_thermal_1797710105805.jpg';
 
 interface OverviewViewProps {
-  onNavigate: (tab: 'overview' | 'fd' | 'plate' | 'pinn' | 'blade' | 'journal') => void;
+  onNavigate: (tab: 'overview' | 'fd' | 'plate' | 'pinn' | 'journal' | 'rig3d') => void;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigate }) => {
@@ -67,12 +67,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigate }) => {
               className="text-3xl lg:text-[2.15rem] leading-[1.15] font-semibold tracking-tight text-slate-900 mb-3.5"
               style={{ textWrap: 'balance' }}
             >
-              AeroTwin Turbine Blade Thermal Digital Twin
+              1D Heat-Equation Physics-Informed Neural Network Workbench
             </h1>
             <p className="text-sm lg:text-[15px] text-slate-600 leading-relaxed max-w-2xl">
-              Physics-Informed Neural Network workbench covering Weeks 1–2: 1D/2D exact &amp; finite-difference
-              validation, DeepXDE comparison, Sobol collocation sampling, and a real 3D cambered turbine-blade
-              heatmap with alloy safe-limit monitoring and Physics Audit.
+              An interactive engineering port of the AeroTwin Week 1 scientific machine-learning benchmarks: exact PDE
+              verification, explicit finite-difference CFL stability simulation, 2D plate thermal mapping, and live
+              physics-informed neural network ablations.
             </p>
           </div>
 
@@ -88,10 +88,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigate }) => {
 
             <div className="flex flex-wrap items-center gap-2.5">
               <button
-                onClick={() => onNavigate('blade')}
+                onClick={() => onNavigate('fd')}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Open 3D Blade Heatmap
+                Launch FD Solver
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
               <button
@@ -101,21 +101,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigate }) => {
                 Open PINN Lab
               </button>
               <button
-                onClick={() => onNavigate('fd')}
+                onClick={() => onNavigate('rig3d')}
                 className="px-4 py-2.5 rounded-md text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Launch FD Solver
+                Inspect 3D Rig
               </button>
             </div>
           </div>
         </div>
 
         <div className="xl:col-span-5 bg-[#0b1120] border border-slate-200 dark:border-slate-800 rounded-xl panel-surface overflow-hidden flex flex-col justify-between">
-          <div className="relative flex-1 min-h-[260px] bg-[#0b1120] flex items-center justify-center p-2">
+          <div className="relative flex-1 min-h-[240px] bg-[#0b1120] flex items-center justify-center">
             <img
               src={heroThermalImg}
               alt="Isometric turbine airfoil showing simulated thermal finite-element contour distribution"
-              className="w-full h-full max-h-[320px] object-contain object-center"
+              className="w-full h-full object-cover object-center"
               referrerPolicy="no-referrer"
             />
           </div>

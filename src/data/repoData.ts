@@ -39,7 +39,7 @@ export const REPO_META = {
   repo: '0007-ISSC/AeroTwin',
   branch: 'intern-bobby',
   author: 'Bobby Raj',
-  week: 'Weeks 1–2',
+  week: 'Week 1',
   gateTarget: 0.01,
   gateStatus: 'PASSED',
   pythonEnv: 'Python 3.11.18 (aerotwin)',
@@ -257,52 +257,7 @@ export const JOURNAL_ENTRIES: JournalEntry[] = [
     summary:
       'Executed 7 controlled ablations (2,500 Adam epochs each) quantifying PDE loss weight, sparse sensor data, collocation density (100/1k/2k/5k), and tanh vs ReLU. Ready for Day 8 modularization into sciml/aerotwin/.',
   },
-  {
-    day: 8,
-    date: '22 Dec 2026',
-    title: 'Branch Sync, sciml/aerotwin/ Package Refactor, and pytest',
-    files: ['sciml/aerotwin/', 'tests/test_residual.py'],
-    keyMetric: '3/3 pytest passed · 1D package rel L2: 0.008093',
-    summary:
-      'Created main for the React frontend, merged cleanly into intern-bobby, restored Week-1 files, and refactored into an N-dimensional HeatPINN + Laplacian residual package verified by pytest.',
-  },
-  {
-    day: 9,
-    date: '23 Dec 2026',
-    title: 'Explicit 2D Finite-Difference Plate Solver',
-    files: ['sciml/aerotwin/solver_fd_2d.py', 'results/day9_fd_2d.png'],
-    keyMetric: 'rel L2: 0.000467 · max err: 0.000174 · 40.0 ms',
-    summary:
-      'Built a vectorized 41×41 2D square-plate FD solver with a strict 2D CFL guard (rx + ry = 0.32 ≤ 0.5), matching the exact 2D analytical heat solution at t = 1.0 s.',
-  },
-  {
-    day: 10,
-    date: '24 Dec 2026',
-    title: '2D Heat-Equation PINN with Sobol Sampling',
-    files: ['sciml/aerotwin/sampling.py', 'notebooks/pinn_2d.ipynb'],
-    keyMetric: 'Full (x,y,t) L2: 0.010796 · vs FD (t=1s): 0.008768',
-    summary:
-      'Implemented quasi-random Sobol/LHS sampling with scipy.stats.qmc and trained a 4×64 tanh 2D Heat PINN over 4,096 interior collocation points on RTX 2050 CUDA.',
-  },
-  {
-    day: 11,
-    date: '28 Dec 2026',
-    title: 'DeepXDE Benchmark, Cambered 3D Blade PINN & Focused Dashboard',
-    files: [
-      'sciml/aerotwin/deepxde_bench.py',
-      'sciml/aerotwin/geometry.py',
-      'sciml/aerotwin/export_frontend.py',
-      'configs/blade_demo.yaml',
-      'src/components/BladeDigitalTwinView.tsx',
-    ],
-    keyMetric: 'DeepXDE L2: 0.003543 · 9/9 pytest · 1,822-vert blade',
-    summary:
-      'Added a DeepXDE 1.15.1 (PyTorch) 1D benchmark (0.003543 rel L2), fixed sampling/loss/export bugs, expanded pytest to 9 checks including 3D exact residuals and Fourier flux, rebuilt the 3D blade as a watertight cambered airfoil (1,822 verts, 3,640 faces) with a smooth 1 s startup ramp and full-window [0, 10 s] audit, and upgraded the dashboard with alloy safe-limit checks, cutaway slice, and CSV export.',
-  },
 ];
 
-export const WEEK2_WRITEUP =
-  'In Week 2 I refactored the Week 1 prototype into the sciml/aerotwin package (N-D heat residual, Fourier heat-flux magnitude, dual-BC loss, independent per-edge Sobol sampling, and 2D explicit FD solver) and expanded pytest to 9 passing tests covering 1D/2D/3D exact residuals and watertight blade geometry. I trained a 2D Heat PINN (0.008768 rel L2 vs FD at t = 1.0 s; 0.010796 full domain), benchmarked DeepXDE 1.15.1 on the 1D problem (0.003543 rel L2), built a config-driven 3D cambered turbine-blade PINN (1,822 verts, 3,640 faces, full-window audit mean 0.04692, p95 0.15866, 135.7 ms inference across 41 frames), and streamlined the React + Three.js dashboard around the real Blade Heatmap with alloy limit alerts, cutaway slicing, gas-flow streamlines, thermocouple sparklines, and CSV export.';
-
 export const WEEK1_WRITEUP =
-  'During Week 1 I built a reproducible Python 3.11 + PyTorch CUDA (RTX 2050) setup and verified the 1D heat-conduction workflow end to end: NumPy vectorization and gradients, symbolic SymPy verification of u(x,t) = e^(−απ²t)sin(πx), second-order PyTorch autograd (showing why smooth tanh works while ReLU zeroes out curvature), a stable explicit 1D FD solver (0.000162 rel L2 at r = 0.25; blow-up at r = 0.65), a zero-interior-data 1D Heat PINN (0.006103 rel L2), and 7 ablations comparing PDE weighting, collocation count, activation choice, and a 10-point plain supervised NN.';
+  'During Week 1 of AeroTwin, I set up a reproducible Python 3.11 + PyTorch CUDA (RTX 2050) environment on my personal branch intern-bobby and built the complete 1D heat-conduction foundation step by step. After mastering NumPy vectorization/gradients (numpy_practice.ipynb) and verifying the exact 1D heat equation solution u(x,t) = e^(−απ²t)sin(πx) symbolically with SymPy (verify_heat_eq.ipynb), I implemented second-order automatic differentiation with torch.autograd.grad(..., create_graph=True) (autograd_basics.ipynb), proving why smooth tanh activations are essential while ReLU yields zero curvature. I then built a reference explicit 1D finite-difference solver (solver_fd_1d.py), demonstrating 0.000162 relative L2 accuracy inside the CFL limit (r = 0.25 ≤ 0.5) and numerical blow-up above it (r = 0.65). Finally, I trained my first 1D Heat PINN (pinn_1d.ipynb) from scratch with zero interior data, achieving 0.006103 relative L2 error (passing Gate A), and ran 7 ablation experiments (day7_experiments.py) quantifying how PDE loss, collocation density, and smooth activations govern accuracy.';
