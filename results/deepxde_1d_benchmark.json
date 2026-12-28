@@ -1,0 +1,11 @@
+{
+  "framework": "DeepXDE 1.15.1 (pytorch)",
+  "architecture": "3 x 32 Tanh FNN (Glorot normal)",
+  "iterations": 3000,
+  "nDomain": 2000,
+  "nBoundary": 200,
+  "nInitial": 100,
+  "relL2": 0.003543,
+  "trainSeconds": 156.65,
+  "finalTrainLoss": 0.0003681567031890154
+}

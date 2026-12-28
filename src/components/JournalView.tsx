@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
-import { JOURNAL_ENTRIES, REPO_META, WEEK1_WRITEUP } from '../data/repoData';
+import { JOURNAL_ENTRIES, REPO_META, WEEK1_WRITEUP, WEEK2_WRITEUP } from '../data/repoData';
 
 export const JournalView: React.FC = () => {
   const [query, setQuery] = useState('');
@@ -25,7 +25,7 @@ export const JournalView: React.FC = () => {
             {REPO_META.repo} · Branch {REPO_META.branch} · learning-journal.md
           </p>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 mt-1">
-            Week 1 Engineering Journal &amp; Environment Record
+            Weeks 1–2 Engineering Journal &amp; Environment Record
           </h1>
         </div>
         <div className="relative w-full sm:w-64">
@@ -72,9 +72,10 @@ export const JournalView: React.FC = () => {
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg panel-surface p-6">
           <h2 className="text-base font-semibold text-slate-900 pb-3 mb-3 border-b border-slate-100">
-            Week 1 Summary Write-Up (week1_summary.md)
+            Weeks 1–2 Summary (week1_summary.md + Week 2)
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">{WEEK1_WRITEUP}</p>
+          <p className="text-sm text-slate-600 leading-relaxed mt-3">{WEEK2_WRITEUP}</p>
         </div>
 
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg panel-surface p-6">

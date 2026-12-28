@@ -1,0 +1,38 @@
+# Config-driven AeroTwin 3D Turbine-Blade Demo (synthetic conduction-only PINN)
+run_name: aerotwin_demo
+geometry:
+  n_side: 36
+  n_span: 26
+  chord_root: 0.96
+  chord_tip: 0.62
+  span: 1.95
+  twist_deg: 34.0
+  lean_x: 0.14
+  sweep_y: 0.08
+  max_camber: 0.065
+  thickness_root: 0.155
+  thickness_tip: 0.105
+physics:
+  t_init_k: 300.0
+  t_root_k: 400.0
+  t_outer_k: 1200.0
+  t_max_s: 10.0
+  t_ramp_s: 1.0        # Smooth gas-turbine startup ramp eliminates t=0 IC/BC discontinuity
+  alpha_eff: 0.032     # Effective thermal diffusivity in normalized blade coords (10 s soak)
+  n_frames: 41
+sampling:
+  n_collocation: 3500
+  n_outer_bc: 1200
+  n_root_bc: 400
+  n_initial: 1500
+  n_audit: 800
+model:
+  hidden_layers: 4
+  hidden_units: 64
+training:
+  epochs: 3500
+  lr: 0.0018
+  w_pde: 2.0
+  w_bc: 14.0
+  w_ic: 14.0
+  seed: 42

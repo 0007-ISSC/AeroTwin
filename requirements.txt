@@ -1,0 +1,17 @@
+# AeroTwin SciML dependencies (tested with Python 3.11 on Windows + CUDA 12.8)
+#
+# Install PyTorch matching your GPU first:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+# (or CPU-only: pip install torch)
+
+numpy>=2.0
+scipy>=1.13
+matplotlib>=3.9
+pandas>=2.2
+pyyaml>=6.0
+sympy>=1.13
+jupyter>=1.0
+trimesh>=4.4
+rtree>=1.2           # required by trimesh.contains for interior blade sampling
+deepxde>=1.15        # run with DDE_BACKEND=pytorch
+pytest>=8.0

@@ -1,4 +1,4 @@
-"""Autograd PDE residual for the heat equation in 1D, 2D, or 3D."""
+"""Autograd PDE residual and heat-flux gradient helpers for 1D, 2D, or 3D heat PINNs."""
 
 from typing import Callable
 import torch
@@ -27,3 +27,17 @@ def heat_residual(
         laplacian = laplacian + d2T_dxi2
 
     return dT_dt - alpha * laplacian
+
+
+def heat_flux_magnitude(
+    field_fn: Callable[[torch.Tensor, torch.Tensor], torch.Tensor],
+    coords: torch.Tensor,
+    t: torch.Tensor,
+    conductivity_k: float = 1.0,
+) -> torch.Tensor:
+    """Compute |q| = k * ||grad(T)|| (Fourier's law magnitude) via autograd."""
+    coords_in = coords.clone().detach().requires_grad_(True)
+    t_in = t.clone().detach()
+    T = field_fn(coords_in, t_in)
+    grad_T = torch.autograd.grad(T, coords_in, torch.ones_like(T), create_graph=False)[0]
+    return conductivity_k * torch.linalg.norm(grad_T, dim=1, keepdim=True)
